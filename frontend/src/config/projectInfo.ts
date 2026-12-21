@@ -3,6 +3,8 @@
  * The intro, landing page, Team page, About section, footers and the PDF
  * report cover all read from here.
  */
+import universityLogo from '../assets/kle-tech-logo.png';
+
 export interface TeamMember {
   name: string;
   rollNo: string;
@@ -13,6 +15,8 @@ export interface ProjectInfo {
   subtitle: string;
   tagline: string;
   university: string;
+  /** official university logo (white background; shown on a white plate in dark mode) */
+  universityLogo: string;
   department: string;
   team: TeamMember[];
   guide: { name: string; designation: string; department: string; university: string };
@@ -24,6 +28,7 @@ export const projectInfo: ProjectInfo = {
   subtitle: 'Advanced Structural Analysis',
   tagline: 'Engineering structures. Understanding every force.',
   university: 'KLE Technological University',
+  universityLogo,
   department: 'Department of Mechanical Engineering',
   team: [
     { name: 'Shishir Prabhu', rollNo: '139' },

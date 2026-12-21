@@ -2,7 +2,7 @@ import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { health } from './api/client';
 import type { ModuleKind } from './api/types';
-import { CreditsFooter, ThemeToggle, Wordmark } from './components/Brand';
+import { CreditsFooter, ThemeToggle, UniversityLogo, Wordmark } from './components/Brand';
 import { Workspace } from './components/Workspace';
 import { Intro, introSeen } from './landing/Intro';
 import { Landing } from './landing/Landing';
@@ -34,6 +34,7 @@ function TeamPage() {
       <header className="flex h-16 items-center gap-4 border-b border-ink-700 px-6">
         <a href="#/" aria-label="Home"><Wordmark /></a>
         <div className="flex-1" />
+        <span className="hidden sm:inline-flex"><UniversityLogo className="h-7" /></span>
         <a href="#/" className="btn btn-sm">← Home</a>
         <ThemeToggle small />
       </header>

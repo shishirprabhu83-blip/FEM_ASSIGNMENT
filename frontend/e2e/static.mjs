@@ -138,6 +138,7 @@ try {
   await tid('team-page').waitFor({ timeout: 5000 });
   await page.waitForTimeout(5500);
   const team = await tid('team-credits').innerText();
+  ok(await tid('team-credits').locator('img[alt="KLE Technological University"]').evaluate((i) => i.complete && i.naturalWidth > 0), 'university logo loads on the team page');
   ok(['Shishir Prabhu', 'Pavankumar Pauskar', 'Bhimaji Kulkarni', 'Krishnaraja', '139', '161', '134'].every((n) => team.toUpperCase().includes(n.toUpperCase())), 'team page lists members, roll numbers and guide');
   await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'team-light.png'), fullPage: true }).catch(() => {});
   await tid('theme-toggle').click();
@@ -191,8 +192,7 @@ try {
 }
 
 console.log('Errors');
-await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
-await tid('card-axial').click();
+await page.goto(`${URL}#/axial`, { waitUntil: 'domcontentloaded', timeout: 90000 });
 await tid('workspace').waitFor({ timeout: 15000 });
 await tid('examples').click();
 await tid('example-0').click();

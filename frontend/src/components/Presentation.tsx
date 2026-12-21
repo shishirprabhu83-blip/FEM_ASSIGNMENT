@@ -7,6 +7,7 @@ import { makeXf, modelParts } from '../lib/fields';
 import { fmt } from '../lib/format';
 import { MODULES } from '../modules';
 import { useActive, useStudio, type ViewState } from '../store/studio';
+import { UniversityLogo } from './Brand';
 import { StepsTab } from './tabs';
 
 /**
@@ -193,7 +194,7 @@ export function Presentation({ onExit }: { onExit: () => void }) {
               </button>
             ))}
           </div>
-          <span className="hidden text-[11px] text-ink-500 xl:inline">{projectInfo.university}</span>
+          <span className="hidden xl:inline-flex" title={projectInfo.university}><UniversityLogo className="h-6" /></span>
           <button className="btn btn-sm" onClick={onExit} data-testid="present-exit">✕ Exit (Esc)</button>
         </div>
       </div>

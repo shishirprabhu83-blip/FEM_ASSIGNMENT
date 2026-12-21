@@ -22,6 +22,25 @@ export function latin(s: string): string {
   return out;
 }
 
+/** Loads an image URL as a data URL with its pixel size; null if it cannot be loaded. */
+async function imageData(src: string): Promise<{ url: string; w: number; h: number } | null> {
+  try {
+    const blob = await (await fetch(src)).blob();
+    const url = await new Promise<string>((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result));
+      r.onerror = rej;
+      r.readAsDataURL(blob);
+    });
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { url, w: img.naturalWidth, h: img.naturalHeight };
+  } catch {
+    return null;
+  }
+}
+
 const ACCENT: [number, number, number] = [79, 140, 255];
 
 export async function exportPdf(kind: ModuleKind, model: Model, res: SolveResponse, canvas: HTMLCanvasElement | null): Promise<void> {
@@ -74,6 +93,13 @@ export async function exportPdf(kind: ModuleKind, model: Model, res: SolveRespon
     const P = projectInfo;
     doc.setFillColor(8, 11, 16);
     doc.rect(0, 0, W, H, 'F');
+    const logo = await imageData(P.universityLogo);
+    if (logo) {
+      const lw = 64, lh = lw * (logo.h / logo.w);
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(M, 14, lw + 8, lh + 6, 1.5, 1.5, 'F');
+      doc.addImage(logo.url, 'PNG', M + 4, 17, lw, lh);
+    }
     doc.setDrawColor(...ACCENT);
     doc.setLineWidth(0.4);
     doc.line(M, 70, W - M, 70);

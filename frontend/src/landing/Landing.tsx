@@ -2,7 +2,7 @@ import katex from 'katex';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { OFFLINE_FIX, SOLVER_MODE } from '../api/client';
 import type { ModuleKind } from '../api/types';
-import { CreditsFooter, ThemeToggle, Wordmark } from '../components/Brand';
+import { CreditsFooter, ThemeToggle, UniversityLogo, Wordmark } from '../components/Brand';
 import { StatusPill } from '../components/StatusPill';
 import { projectInfo } from '../config/projectInfo';
 import { MODULES, MODULE_ORDER } from '../modules';
@@ -107,8 +107,9 @@ function Hero() {
             <button className="btn btn-accent h-11 px-6 text-[14px]" onClick={() => scrollTo('structures')} data-testid="hero-start">Start a simulation →</button>
             <button className="btn h-11 px-6 text-[14px]" onClick={() => scrollTo('simulation')}>How it solves</button>
           </div>
-          <div className="hero-in mt-12 text-xs text-ink-400" style={{ animationDelay: '0.6s' }}>
-            A project by students of <span className="text-ink-200">{projectInfo.university}</span>
+          <div className="hero-in mt-12 flex items-center gap-4" style={{ animationDelay: '0.6s' }}>
+            <UniversityLogo className="h-10" />
+            <span className="text-[11px] leading-4 tracking-[0.2em] text-ink-400 uppercase">A project by<br />students of</span>
           </div>
         </div>
         <div className="relative h-[46vh] min-h-[320px] lg:h-[72vh]">
@@ -274,12 +275,15 @@ function About() {
             <p>{p.title} is a finite element teaching and analysis tool for axial bars, beams and plane trusses. It aims to make the solver transparent: every displayed number comes from the real computation, and every step from given data to equilibrium check can be read, copied and exported.</p>
             <p>The solver is written in Python with NumPy. On this site it runs inside your browser through Pyodide, so no data leaves your machine. Results can be exported as a PDF report.</p>
           </div>
+          <div>
+          <div className="mb-6"><UniversityLogo className="h-14" /></div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-sm">
             <dt className="text-ink-400">University</dt><dd className="text-ink-100">{p.university}</dd>
             <dt className="text-ink-400">Department</dt><dd className="text-ink-100">{p.department}</dd>
             <dt className="text-ink-400">Team</dt><dd className="text-ink-100">{p.team.map((m) => <div key={m.rollNo}>{m.name} <span className="num text-ink-400">· Roll No. {m.rollNo}</span></div>)}</dd>
             <dt className="text-ink-400">Guide</dt><dd className="text-ink-100">{p.guide.name}<div className="text-ink-400">{p.guide.designation}, {p.guide.department}</div></dd>
           </dl>
+          </div>
         </div>
       </div>
     </section>

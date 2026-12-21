@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { projectInfo } from '../config/projectInfo';
+import { UniversityLogo } from '../components/Brand';
 import { prefersReducedMotion } from '../lib/anim';
 
 /**
@@ -28,7 +29,8 @@ export function TeamCredits({ autoplay = false }: { autoplay?: boolean }) {
       x.fromTo(q('.c-dot'), { scale: 0 }, { scale: 1, duration: 0.4, ease: 'back.out(3)', stagger: 0.28 }, 1.7);
       x.fromTo(q('.c-guide'), { opacity: 0, y: 30, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: 'power3.out' }, 2.9);
       x.fromTo(q('.c-guide-glow'), { opacity: 0 }, { opacity: 1, duration: 1.4 }, 3.1);
-      x.fromTo(q('.c-uni'), { opacity: 0, letterSpacing: '0.6em' }, { opacity: 1, letterSpacing: '0.3em', duration: 1.0, ease: 'power2.out' }, 3.7);
+      x.fromTo(q('.c-uni'), { opacity: 0, y: 20, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 1.0, ease: 'power3.out' }, 3.7);
+      x.fromTo(q('.c-uni span:last-child'), { letterSpacing: '0.6em' }, { letterSpacing: '0.3em', duration: 1.0, ease: 'power2.out' }, 3.8);
       x.fromTo(q('.c-close'), { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out', stagger: 0.3 }, 4.3);
       tl.current = x;
     }, el);
@@ -98,7 +100,10 @@ export function TeamCredits({ autoplay = false }: { autoplay?: boolean }) {
           </div>
         </div>
 
-        <div className="c-uni mt-16 text-center text-sm font-medium text-ink-200 uppercase">{p.university}</div>
+        <div className="c-uni mt-16 flex flex-col items-center gap-3 text-center">
+          <UniversityLogo className="h-[clamp(52px,6vw,76px)]" />
+          <span className="text-[11px] text-ink-400 uppercase">{p.department}</span>
+        </div>
         <div className="mt-10 text-center text-[clamp(20px,2.6vw,34px)] font-semibold tracking-[0.12em] uppercase">
           <div className="c-close">{p.closing[0]}</div>
           <div className="c-close text-accent">{p.closing[1]}</div>

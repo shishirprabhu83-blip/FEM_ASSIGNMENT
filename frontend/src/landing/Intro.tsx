@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { projectInfo } from '../config/projectInfo';
+import { UniversityLogo } from '../components/Brand';
 import { prefersReducedMotion } from '../lib/anim';
 
 const KEY = 'fem.introSeen';
@@ -157,7 +158,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
           <div className="i-rule mt-3 h-px w-[min(520px,70vw)] origin-center bg-gradient-to-r from-transparent via-[#4f8cff] to-transparent" />
           <div className="i-fade mt-4 text-[13px] tracking-[0.5em] text-[#97a2b4] uppercase">{projectInfo.subtitle}</div>
           <div className="i-fade mt-10 text-[11px] tracking-[0.4em] text-[#6a7589] uppercase">A project by</div>
-          <div className="i-fade mt-2 text-lg tracking-[0.25em] text-[#e8ecf2] uppercase">{projectInfo.university}</div>
+          <div className="i-fade mt-4"><UniversityLogo className="h-[clamp(44px,6vw,64px)]" /></div>
           <div className="i-fade mt-8 text-[15px] italic text-[#3fd5f2]">“{projectInfo.tagline}”</div>
         </div>
       </div>

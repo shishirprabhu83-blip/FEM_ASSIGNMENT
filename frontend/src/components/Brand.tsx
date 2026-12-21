@@ -53,13 +53,26 @@ export function ThemeToggle({ small }: { small?: boolean }) {
   );
 }
 
+/**
+ * The university logo, shown unaltered. Its artwork has a white background, so it always
+ * sits on a white plate: invisible on the light theme, a clean badge on the dark one.
+ */
+export function UniversityLogo({ className = 'h-12', plate = true }: { className?: string; plate?: boolean }) {
+  return (
+    <span className={`inline-flex items-center ${plate ? 'rounded-sm bg-white px-3 py-2 shadow-[0_1px_0_rgba(255,255,255,.06),0_8px_30px_-12px_rgba(0,0,0,.6)] ring-1 ring-ink-700' : ''}`}>
+      <img src={projectInfo.universityLogo} alt={projectInfo.university} className={`${className} w-auto select-none`} draggable={false} />
+    </span>
+  );
+}
+
 /** One-line credits strip used at the bottom of every screen. */
 export function CreditsFooter({ compact }: { compact?: boolean }) {
   const p = projectInfo;
   return (
     <footer className={`flex items-center justify-between gap-x-6 gap-y-1 border-t border-ink-700 bg-ink-900 px-4 text-ink-400 ${compact ? 'h-7 text-[11px]' : 'py-5 text-xs'}`} data-testid="credits-footer">
-      <span className="truncate">
-        <span className="text-ink-200">{p.title}</span> · a project by students of <span className="text-ink-200">{p.university}</span>
+      <span className="flex min-w-0 items-center gap-3">
+        {!compact && <UniversityLogo className="h-7" />}
+        <span className="truncate"><span className="text-ink-200">{p.title}</span> · a project by students of <span className="text-ink-200">{p.university}</span></span>
       </span>
       <span className={`truncate ${compact ? 'hidden lg:inline' : ''}`}>
         {p.team.map((m, i) => (
