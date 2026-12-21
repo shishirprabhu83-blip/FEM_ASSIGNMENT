@@ -95,6 +95,8 @@ export default function SimWorkspace() {
   const [busy, setBusy] = useState<string | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const interpreted = useRef('');
+  /** true while handing the model over to the Simulate workspace */
+  const leaving = useRef(false);
 
   const loadModel = useStudio((s) => s.loadModel);
   const solveStore = useStudio((s) => s.solve);
@@ -108,6 +110,11 @@ export default function SimWorkspace() {
     return () => { document.title = 'FEM Studio'; };
   }, []);
   useEffect(() => { sessionStorage.setItem('fem.sim.draft', text); }, [text]);
+  // the AI workspace shows results at once: no cinematic solve animation
+  useEffect(() => {
+    useStudio.getState().setQuick(true);
+    return () => { if (!leaving.current) useStudio.getState().setQuick(false); };
+  }, []);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), 2600);
@@ -175,23 +182,25 @@ export default function SimWorkspace() {
     setScenarios([]);
     const p = r.problem ? derive(r.problem) : null;
     setProblem(p);
-    rebuild(p);
+    const g = rebuild(p);
     setInterpreting(false);
-  }, [text, remote.ai, rebuild]);
+    // nothing missing → solve straight away so the full worked solution appears
+    if (g && p) await runSolver(p);
+  }, [text, remote.ai, rebuild, runSolver]);
 
   const onSet = (id: string, t: string) => {
     if (!problem) return null;
     const r = applyField(problem, id, t);
     if (r.error) return r.error;
     setProblem(r.problem);
-    rebuild(r.problem);
+    if (rebuild(r.problem)) void runSolver(r.problem);
     return null;
   };
   const onApprove = (id: string) => {
     if (!problem) return;
     const q = approve(problem, id);
     setProblem(q);
-    rebuild(q);
+    if (rebuild(q)) void runSolver(q);
   };
 
   const runScenario = async (label: string, p: Problem): Promise<string[]> => {
@@ -234,6 +243,34 @@ export default function SimWorkspace() {
     setProject({ id: pr.id, name: pr.name, saved: true });
     if (rebuild(pr.problem)) await runSolver(pr.problem);
   };
+  /** hand the solved model to the full workspace, where every input can be changed and re-solved live */
+  const simulate = () => {
+    if (!problem || !interp) return;
+    sessionStorage.setItem('fem.sim.resume', JSON.stringify({ text: interpreted.current, interp, problem }));
+    leaving.current = true;
+    const s = useStudio.getState();
+    s.setQuick(true);
+    s.setLive(true);
+    window.location.hash = `/${problem.kind}`;
+  };
+  // coming back from Simulate: restore the problem and its solution
+  useEffect(() => {
+    const raw = sessionStorage.getItem('fem.sim.resume');
+    if (!raw) return;
+    sessionStorage.removeItem('fem.sim.resume');
+    try {
+      const r = JSON.parse(raw) as { text: string; interp: Interpretation; problem: Problem };
+      interpreted.current = r.text;
+      setText(r.text);
+      setInterp(r.interp);
+      setProblem(r.problem);
+      if (rebuild(r.problem)) void runSolver(r.problem);
+    } catch {
+      /* ignore a damaged entry */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const clear = () => {
     setText('');
     setInterp(null);
@@ -406,36 +443,6 @@ export default function SimWorkspace() {
             </section>
           )}
 
-          {problem && (
-            <section className="border-b border-ink-700" aria-label="Structural model">
-              <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
-                <h2 className="text-[11px] font-semibold tracking-[0.2em] text-ink-400 uppercase">{solved ? 'Simulation result' : 'Generated structural model'}</h2>
-                {modelEdited && <span className="rounded-sm border border-warn/50 px-1.5 text-[10.5px] text-warn">edited in the model editor</span>}
-                <div className="flex-1" />
-                <button className="btn btn-sm" onClick={() => setEditOpen(!editOpen)} disabled={!gen} aria-pressed={editOpen} data-testid="edit-model">EDIT MODEL</button>
-                <button className="btn btn-accent btn-sm" disabled={!gen || st?.status === 'solving'} onClick={() => problem && void runSolver(problem)} data-testid="run-solver">
-                  {st?.status === 'solving' ? 'Solving…' : online === null ? 'Solver loading…' : solved ? 'Re-run solver' : 'Confirm & run FEM solver'}
-                </button>
-                <a className="btn btn-sm" href={`#/${problem.kind}`} title="Open this model in the full module workspace">Open in full editor</a>
-              </div>
-              <div className="relative h-[48vh] min-h-[340px] border-t border-ink-700">
-                {ready ? <Viewport /> : (
-                  <div className="bg-grid flex h-full flex-col items-center justify-center gap-2 p-6 text-center" data-testid="model-waiting">
-                    <div className="text-[13px] tracking-[0.18em] text-ink-300 uppercase">Model not generated yet</div>
-                    <div className="max-w-md text-[13px] text-ink-400">{missingCount} value{missingCount === 1 ? '' : 's'} still needed. Fill them in under “Additional information required” on the right; nothing is assumed without your approval.</div>
-                  </div>
-                )}
-                {st?.status === 'error' && st.apiError && ready && (
-                  <div className="absolute inset-x-3 bottom-3 z-20 rounded-sm border border-danger/50 bg-ink-950/95 p-3 text-[13px]" role="alert" data-testid="solver-error">
-                    <div className="font-semibold text-danger">{st.apiError.error}</div>
-                    {st.apiError.fix && <div className="mt-1 text-ink-300">{st.apiError.fix}</div>}
-                  </div>
-                )}
-                {busy && <div className="absolute right-3 top-3 z-20 rounded-sm border border-accent/50 bg-ink-950/90 px-3 py-1.5 text-[12px] text-accent" role="status">{busy}</div>}
-              </div>
-            </section>
-          )}
-
           {sim && interp && (
             <section aria-label="Results" data-testid="results">
               <div className="flex gap-1 border-b border-ink-700 px-3 pt-2" role="tablist">
@@ -445,7 +452,7 @@ export default function SimWorkspace() {
                 ))}
               </div>
               <div className="bg-ink-900/40">
-                {tab === 'solution' && <SolutionReport text={interpreted.current} interp={interp} problem={sim.problem} model={sim.model} res={sim.result} />}
+                {tab === 'solution' && <SolutionReport text={interpreted.current} interp={interp} problem={sim.problem} model={sim.model} res={sim.result} onSimulate={simulate} />}
                 {tab === 'diagrams' && <div className="p-2"><DiagramsTab kind={sim.problem.kind} res={sim.result} model={sim.model} /></div>}
                 {tab === 'contour' && <div className="h-[420px] p-2"><ContourTab kind={sim.problem.kind} res={sim.result} /></div>}
                 {tab === 'tables' && <TablesTab res={sim.result} />}
@@ -484,6 +491,36 @@ export default function SimWorkspace() {
                     )}
                   </div>
                 )}
+              </div>
+            </section>
+          )}
+
+          {problem && (
+            <section className="border-b border-ink-700" aria-label="Structural model">
+              <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+                <h2 className="text-[11px] font-semibold tracking-[0.2em] text-ink-400 uppercase">{solved ? 'Simulation result' : 'Generated structural model'}</h2>
+                {modelEdited && <span className="rounded-sm border border-warn/50 px-1.5 text-[10.5px] text-warn">edited in the model editor</span>}
+                <div className="flex-1" />
+                <button className="btn btn-sm" onClick={() => setEditOpen(!editOpen)} disabled={!gen} aria-pressed={editOpen} data-testid="edit-model">EDIT MODEL</button>
+                <button className="btn btn-accent btn-sm" disabled={!gen || st?.status === 'solving'} onClick={() => problem && void runSolver(problem)} data-testid="run-solver">
+                  {st?.status === 'solving' ? 'Solving…' : online === null ? 'Solver loading…' : solved ? 'Re-run solver' : 'Confirm & run FEM solver'}
+                </button>
+                <button className="btn btn-sm" onClick={simulate} disabled={!gen} title="Open the full simulation: change any input and watch the results update" data-testid="simulate-top">▶ Simulate</button>
+              </div>
+              <div className="relative h-[48vh] min-h-[340px] border-t border-ink-700">
+                {ready ? <Viewport /> : (
+                  <div className="bg-grid flex h-full flex-col items-center justify-center gap-2 p-6 text-center" data-testid="model-waiting">
+                    <div className="text-[13px] tracking-[0.18em] text-ink-300 uppercase">Model not generated yet</div>
+                    <div className="max-w-md text-[13px] text-ink-400">{missingCount} value{missingCount === 1 ? '' : 's'} still needed. Fill them in under “Additional information required” on the right; nothing is assumed without your approval.</div>
+                  </div>
+                )}
+                {st?.status === 'error' && st.apiError && ready && (
+                  <div className="absolute inset-x-3 bottom-3 z-20 rounded-sm border border-danger/50 bg-ink-950/95 p-3 text-[13px]" role="alert" data-testid="solver-error">
+                    <div className="font-semibold text-danger">{st.apiError.error}</div>
+                    {st.apiError.fix && <div className="mt-1 text-ink-300">{st.apiError.fix}</div>}
+                  </div>
+                )}
+                {busy && <div className="absolute right-3 top-3 z-20 rounded-sm border border-accent/50 bg-ink-950/90 px-3 py-1.5 text-[12px] text-accent" role="status">{busy}</div>}
               </div>
             </section>
           )}

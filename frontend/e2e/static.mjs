@@ -205,8 +205,8 @@ console.log('AI simulation');
     await tid('solve-problem').click();
     await tid('detection').waitFor({ timeout: 10000 });
   };
+  // the solver runs by itself once nothing is missing; this waits for the worked answer
   const runSolver = async () => {
-    await tid('run-solver').click({ timeout: 120000 });
     await tid('final-answers').waitFor({ timeout: 180000 });
     await page.waitForTimeout(300);
   };
@@ -257,6 +257,16 @@ console.log('AI simulation');
     await tid('tab-compare').click();
     ok(/Loads × 1\.2/.test(await tid('compare').innerText()), 'scenarios compared side by side');
     await tid('tab-solution').click();
+  });
+
+  await step('SIMULATE', async () => {
+    await tid('simulate').click();
+    await tid('simulate-bar').waitFor({ timeout: 30000 });
+    ok(page.url().includes('#/beam'), 'Simulate opens the full beam workspace');
+    ok(/solved/.test(await tid('simulate-state').innerText()), 'Simulate keeps the solved model');
+    await tid('back-to-solution').click();
+    await tid('final-answers').waitFor({ timeout: 180000 });
+    ok(/37\.5\s*kN/.test(await answers()), 'back from Simulate the worked solution is restored');
   });
 
   await step('TEST 9', async () => {

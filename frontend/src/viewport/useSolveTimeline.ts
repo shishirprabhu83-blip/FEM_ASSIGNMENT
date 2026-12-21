@@ -11,12 +11,13 @@ import { anim, prefersReducedMotion, resetAnimFinal, resetAnimStart, useAnimUI }
  *   4.5  the contour sweeps across the structure
  *   5.2  diagrams draw left → right while result numbers count up
  */
-export function useSolveTimeline(seq: number, active: boolean, overlay: RefObject<HTMLDivElement | null>) {
+export function useSolveTimeline(seq: number, active: boolean, overlay: RefObject<HTMLDivElement | null>, quick = false) {
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const lastSeq = useRef(seq);
 
   useEffect(() => {
-    if (!active) {
+    if (!active || quick) {
+      if (active) lastSeq.current = seq;
       tlRef.current?.kill();
       resetAnimFinal();
       useAnimUI.setState({ running: false, diagram: 1, count: 1 });
@@ -101,7 +102,7 @@ export function useSolveTimeline(seq: number, active: boolean, overlay: RefObjec
 
     tlRef.current = tl;
     if (prefersReducedMotion()) tl.progress(1);
-  }, [seq, active, overlay]);
+  }, [seq, active, overlay, quick]);
 
   useEffect(() => () => {
     tlRef.current?.kill();

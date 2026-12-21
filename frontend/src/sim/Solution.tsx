@@ -28,20 +28,20 @@ function Section({ letter, title, children, open: o = true, id }: { letter: stri
       <button className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ink-900/60" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="num flex h-7 w-7 items-center justify-center rounded-sm border border-accent/50 text-[13px] text-accent">{letter}</span>
         <h3 className="flex-1 text-[14px] font-semibold tracking-[0.08em] uppercase">{title}</h3>
-        <span className={`text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+        <span className={`text-ink-400 ${open ? 'rotate-180' : ''}`}>▾</span>
       </button>
       {open && <div className="space-y-3 px-4 pb-4">{children}</div>}
     </section>
   );
 }
 
-export function SolutionReport({ text, interp, problem, model, res }: { text: string; interp: Interpretation; problem: Problem; model: Model; res: SolveResponse }) {
+export function SolutionReport({ text, interp, problem, model, res, onSimulate }: { text: string; interp: Interpretation; problem: Problem; model: Model; res: SolveResponse; onSimulate?: () => void }) {
   const k = problem.kind;
   const def = MODULES[k];
   const step = (n: number) => res.steps.find((s) => s.number === n);
   const card = (n: number) => {
     const s = step(n);
-    return s ? <StepCard key={n} step={s} formulas={def.formulas[n] ?? []} /> : null;
+    return s ? <StepCard key={n} step={s} formulas={def.formulas[n] ?? []} still /> : null;
   };
   const fs = fields(problem).filter((f) => f.value);
   const assumed = fs.filter((f) => f.origin === 'assumed');
@@ -110,6 +110,15 @@ export function SolutionReport({ text, interp, problem, model, res }: { text: st
         {k === 'truss' && <div className="text-[12px] text-ink-500">Member forces: tension +, compression −.</div>}
         <div className="text-[12px] text-ink-500">Every number above is the output of the FEM solver; none was produced by the interpreter.</div>
       </Section>
+      {onSimulate && (
+        <div className="m-4 flex flex-wrap items-center gap-4 rounded-sm border border-accent/50 bg-accent/5 p-4" data-testid="simulate-cta">
+          <div className="min-w-[220px] flex-1">
+            <div className="text-[13px] font-semibold tracking-[0.14em] text-accent uppercase">Simulate this structure</div>
+            <p className="mt-1 text-[13px] text-ink-300">Open the full simulation: 3D model with contour plots, deformed shape, diagrams, result tables and all ten solution steps. Every input (lengths, sections, material, loads, supports, units, boundary-condition method) can be changed, and the solver re-runs on each change so you can see how the structure behaves.</p>
+          </div>
+          <button className="btn btn-accent h-11 px-6 text-[15px] font-semibold" onClick={onSimulate} data-testid="simulate">▶ Simulate</button>
+        </div>
+      )}
     </div>
   );
 }

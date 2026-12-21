@@ -40,6 +40,7 @@ export function Viewport() {
   const view = useStudio((s) => s.view);
   const setView = useStudio((s) => s.setView);
   const solveSeq = useStudio((s) => s.solveSeq);
+  const quick = useStudio((s) => s.quick);
   const addNode = useStudio((s) => s.addTrussNode);
   const addMember = useStudio((s) => s.addTrussMember);
   const running = useAnimUI((s) => s.running);
@@ -67,7 +68,7 @@ export function Viewport() {
   const scale = view.scale ?? auto;
   const k = useMemo(() => (showResult && m.result ? kLayout(m.result) : null), [showResult, m.result]);
   const overlayRef = useRef<HTMLDivElement>(null);
-  const tl = useSolveTimeline(solveSeq, showResult, overlayRef);
+  const tl = useSolveTimeline(solveSeq, showResult, overlayRef, quick);
   const [snap, setSnap] = useState<number>(() => niceStep(liveScene.span));
 
   const opts = fieldOptions(kind!, m.result);

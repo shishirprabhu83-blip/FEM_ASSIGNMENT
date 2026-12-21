@@ -156,8 +156,40 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Simulate mode (opened from the AI solution): every input change re-solves after a short pause. */
+function SimulateBar() {
+  const { kind, st } = useActive();
+  const live = useStudio((s) => s.live);
+  const setLive = useStudio((s) => s.setLive);
+  const solve = useStudio((s) => s.solve);
+  const model = st!.model;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!live) return;
+    const id = setTimeout(() => void solve(), 280);
+    return () => clearTimeout(id);
+  }, [model, live, solve]);
+  const res = st!.result;
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-accent/40 bg-accent/5 px-3 py-1.5 text-[12.5px]" data-testid="simulate-bar">
+      <span className="num rounded-sm border border-accent/60 px-1.5 text-[11px] tracking-[0.2em] text-accent">SIMULATION</span>
+      <span className="text-ink-300">Change any input on the left (geometry, section, material, loads, supports, units, BC method); {live ? 'results update automatically' : 'press Solve to update'}.</span>
+      <span className={`num ${st!.status === 'error' ? 'text-danger' : st!.stale || st!.status === 'solving' ? 'text-warn' : 'text-ok'}`} data-testid="simulate-state">
+        {st!.status === 'solving' ? '● solving…' : st!.status === 'error' ? `● ${st!.apiError?.error ?? 'error'}` : st!.stale ? '● inputs changed' : res ? `● solved · equilibrium ${res.checks.passed ? '✓' : '✗'}` : '● not solved'}
+      </span>
+      <div className="flex-1" />
+      <label className="flex cursor-pointer items-center gap-1.5 text-ink-200"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} data-testid="live-toggle" /> Live update</label>
+      <a className="btn btn-sm" href="#/sim" data-testid="back-to-solution">← Back to AI solution ({MODULES[kind!].title})</a>
+    </div>
+  );
+}
+
 export function Workspace({ onHome }: { onHome: () => void }) {
   const solve = useStudio((s) => s.solve);
+  const simulating = useStudio((s) => s.live || s.quick);
+  // leaving the workspace ends Simulate mode
+  useEffect(() => () => { useStudio.getState().setLive(false); useStudio.getState().setQuick(false); }, []);
   const [h, setH] = useState(() => Math.round(window.innerHeight * 0.38));
   const [presenting, setPresenting] = useState(false);
   const [help, setHelp] = useState(false);
@@ -204,6 +236,7 @@ export function Workspace({ onHome }: { onHome: () => void }) {
           onToggleInputs={() => { setInputsOpen((v) => !v); setResultsOpen(false); }}
           onToggleResults={() => { setResultsOpen((v) => !v); setInputsOpen(false); }} />
       )}
+      {!presenting && simulating && <SimulateBar />}
       <div className="relative flex min-h-0 flex-1">
         {!presenting && (inputsOpen || resultsOpen) && <div className="fixed inset-x-0 top-14 bottom-7 z-30 bg-black/50 xl:hidden" onClick={() => { setInputsOpen(false); setResultsOpen(false); }} />}
         {!presenting && (

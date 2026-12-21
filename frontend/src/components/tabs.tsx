@@ -121,11 +121,11 @@ export function Tex({ tex, small }: { tex: string; small?: boolean }) {
   return <div className={`overflow-x-auto ${small ? 'text-[0.78em]' : ''}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export function StepCard({ step, formulas }: { step: Step; formulas: string[] }) {
+export function StepCard({ step, formulas, still = false }: { step: Step; formulas: string[]; still?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [allMats, setAllMats] = useState(false);
   useEffect(() => {
-    if (!ref.current || prefersReducedMotion()) return;
+    if (!ref.current || still || prefersReducedMotion()) return;
     gsap.fromTo(ref.current, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' });
   }, []);
   const [open, setOpen] = useState(true);

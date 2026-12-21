@@ -42,6 +42,12 @@ interface Studio {
   view: ViewState;
   /** increments on every successful solve; drives the solve animation */
   solveSeq: number;
+  /** skip the cinematic solve animation (AI workspace and Simulate mode) */
+  quick: boolean;
+  /** re-solve automatically a moment after every input change (Simulate mode) */
+  live: boolean;
+  setQuick: (v: boolean) => void;
+  setLive: (v: boolean) => void;
   setActive: (k: ModuleKind | null) => void;
   setOnline: (v: boolean) => void;
   setView: (p: Partial<ViewState>) => void;
@@ -107,6 +113,10 @@ export const useStudio = create<Studio>((set, get) => {
     online: null,
     view: defaultView,
     solveSeq: 0,
+    quick: false,
+    live: false,
+    setQuick: (v) => set({ quick: v }),
+    setLive: (v) => set({ live: v }),
 
     setActive: (k) => set({ active: k, view: { ...get().view, editMode: false, field: 'total', scale: null, playing: false } }),
     setOnline: (v) => set({ online: v }),
