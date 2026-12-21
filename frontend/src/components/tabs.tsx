@@ -6,6 +6,7 @@ import { prefersReducedMotion, useAnimUI } from '../lib/anim';
 import { BANDS, rainbow, rgbCss, normalise } from '../lib/colormap';
 import { diagramFigure, diagramHeight } from '../lib/diagrams';
 import { fmt } from '../lib/format';
+import { projectInfo, teamLine } from '../config/projectInfo';
 import { MODULES } from '../modules';
 import type { Model } from '../modules/types';
 import { Plot, type Fig } from './Plot';
@@ -127,13 +128,17 @@ function StepCard({ step, formulas }: { step: Step; formulas: string[] }) {
     if (!ref.current || prefersReducedMotion()) return;
     gsap.fromTo(ref.current, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' });
   }, []);
+  const [open, setOpen] = useState(true);
   const mats = allMats ? step.matrices : step.matrices.slice(0, 8);
   return (
-    <div ref={ref} className="panel rounded-lg p-4" data-testid="step-card">
-      <div className="mb-2 flex items-center gap-3">
-        <span className="num flex h-7 w-7 items-center justify-center rounded-full bg-accent text-sm font-bold text-ink-950">{step.number}</span>
-        <h3 className="text-base font-semibold">{step.title}</h3>
-      </div>
+    <div ref={ref} className="panel relative overflow-hidden rounded-sm p-4 pl-5" data-testid="step-card">
+      <span className="absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b from-accent to-cyan" />
+      <button className={`flex w-full items-center gap-3 text-left ${open ? 'mb-2' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="num text-[11px] tracking-[0.2em] text-accent">STEP {String(step.number).padStart(2, '0')}</span>
+        <h3 className="flex-1 text-base font-semibold">{step.title}</h3>
+        <span className={`text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+      {open && <>
       {formulas.length > 0 && (
         <div className="mb-2 rounded-md border border-ink-700 bg-ink-950/60 px-3">
           <div className="pt-2 text-[11px] uppercase tracking-wider text-ink-400">Formula</div>
@@ -166,21 +171,63 @@ function StepCard({ step, formulas }: { step: Step; formulas: string[] }) {
           </table>
         </div>
       ))}
+      </>}
     </div>
   );
 }
 
-export function StepsTab({ kind, res }: { kind: ModuleKind; res: SolveResponse }) {
-  const [shown, setShown] = useState(1);
-  useEffect(() => setShown(1), [res]);
+/** Plain-text / Markdown rendering of the solver's steps (for copy and export). */
+export function stepsMarkdown(kind: ModuleKind, res: SolveResponse): string {
+  const out: string[] = [`# ${projectInfo.title}: ${MODULES[kind].title} solution`, '', `${projectInfo.university} · ${teamLine()} · Guide: ${projectInfo.guide.name}`, ''];
+  for (const st of res.steps) {
+    out.push(`## Step ${String(st.number).padStart(2, '0')}: ${st.title}`, '');
+    st.text.filter(Boolean).forEach((t) => out.push(t, ''));
+    if (st.equations.length) out.push('```', ...st.equations, '```', '');
+    for (const m of st.matrices) out.push(`${m.name}${m.unit ? ` (${m.unit})` : ''}:`, '```', m.text, '```', '');
+    for (const t of st.tables) {
+      out.push(`**${t.title}**`, '', `| ${t.columns.join(' | ')} |`, `|${t.columns.map(() => '---').join('|')}|`);
+      t.rows.forEach((r) => out.push(`| ${r.map(String).join(' | ')} |`));
+      out.push('');
+    }
+  }
+  return out.join('\n');
+}
+
+export function StepsTab({ kind, res, startAll }: { kind: ModuleKind; res: SolveResponse; startAll?: boolean }) {
+  const [shown, setShown] = useState(startAll ? res.steps.length : 1);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setShown(startAll ? res.steps.length : 1);
+  }, [res, startAll]);
   const f = MODULES[kind].formulas;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(stepsMarkdown(kind, res));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([stepsMarkdown(kind, res)], { type: 'text/markdown' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fem-studio-${kind}-solution.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="space-y-3 p-3" data-testid="steps-tab">
-      <div className="sticky top-0 z-10 flex items-center gap-2 bg-ink-900/95 py-1 backdrop-blur">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-ink-900/95 py-1 backdrop-blur">
         <span className="text-sm text-ink-300">Showing {shown} of {res.steps.length} steps</span>
+        <div className="mx-1 h-1 w-24 overflow-hidden rounded-full bg-ink-700"><div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${(100 * shown) / res.steps.length}%` }} /></div>
         <button className="btn btn-sm btn-accent" disabled={shown >= res.steps.length} onClick={() => setShown((n) => n + 1)} data-testid="next-step">Next step →</button>
-        <button className="btn btn-sm" disabled={shown >= res.steps.length} onClick={() => setShown(res.steps.length)} data-testid="show-all">Show all</button>
+        <button className="btn btn-sm" disabled={shown >= res.steps.length} onClick={() => setShown(res.steps.length)} data-testid="show-all">Expand all</button>
         <button className="btn btn-sm" disabled={shown <= 1} onClick={() => setShown(1)}>Collapse</button>
+        <div className="flex-1" />
+        <button className="btn btn-sm" onClick={() => void copy()} data-testid="copy-steps">{copied ? 'Copied ✓' : 'Copy'}</button>
+        <button className="btn btn-sm" onClick={download} data-testid="export-steps">Export .md</button>
       </div>
       {res.steps.slice(0, shown).map((s) => <StepCard key={`${s.number}`} step={s} formulas={f[s.number] ?? []} />)}
     </div>

@@ -54,12 +54,18 @@ npm run e2e:static     # solves all three modules in the page with no backend ru
 
 ## Using it
 
-1. Pick a module on the home screen.
+1. On a first visit an intro plays (skip with Esc or the button; it is remembered, and **↺ Intro** replays it). Pick a module in the **Structures** section of the landing page.
 2. Edit the tables or choose **Load Example**. The 3D model redraws as you type.
 3. Press **Solve** (Ctrl + Enter). The solve animation plays: split, assemble [K], apply BCs, deform, contour sweep, diagrams. **Skip** jumps to the end and **Replay** plays it again.
 4. Use the result selector, 9 bands or smooth, the deformation scale slider, the undeformed overlay and Play to explore the contour.
 5. The bottom tabs hold Diagrams, the backend Contour, the exam-style Steps (Next step or Show all) and the result Tables.
-6. **Export PDF** writes the inputs, a viewport snapshot, results, diagrams and all steps.
+6. **Export PDF** writes a cover page with the project credits, the inputs, a viewport snapshot, results, diagrams and all steps. The Steps tab can also **Copy** or **Export .md** the full solution.
+7. **▣ Present** (P) starts presentation mode: a guided sequence (structure, supports, mesh, loads, run, deformed shape, stress, calculation steps, equilibrium) with Previous, Next and Play/Pause (←, →, Space; Esc exits).
+8. Dark and light themes: the toggle in the header or Shift + T. The choice is remembered. Press ? in the workspace for all shortcuts.
+
+Routes: `#/` landing, `#/team` team page, `#/axial`, `#/beam`, `#/truss` workspaces.
+
+Project credits (title, university, department, team, roll numbers, guide) live in one file, `src/config/projectInfo.ts`. The intro, landing page, Team page, About section, footers and PDF cover all read it.
 
 Truss edit mode (✎ Edit): click empty space to add a node (snapped to the grid), and drag from one node to another to add a member.
 
@@ -75,7 +81,9 @@ src/
   store/        zustand store: models, results, view options, solve()
   lib/          units, colour map (shared with the shader), contour fields, diagrams, PDF, animation state
   viewport/     R3F scene, contour shader, symbols, screen labels, [K] assembly overlay, legend, solve timeline
-  components/   home cards, workspace, input tables, results panel, bottom tabs, Plotly wrapper, truss force diagram
+  config/       projectInfo.ts: project identity and credits
+  landing/      intro sequence, landing page, 3D hero, module previews, team credits
+  components/   workspace, presentation mode, brand/theme/footer, input tables, results panel, bottom tabs, Plotly wrapper, truss force diagram
 e2e/run.mjs     browser test
 e2e/static.mjs  browser test of the GitHub Pages build (no backend)
 ```

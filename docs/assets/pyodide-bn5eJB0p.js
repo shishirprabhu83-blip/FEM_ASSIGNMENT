@@ -1,4 +1,4 @@
-import{r as e}from"./pdf-CbJpdRQ-.js";var t=`https://cdn.jsdelivr.net/pyodide/v0.28.3/full/`,n=Object.assign({"../../../fem_studio/app/__init__.py":`"""FEM Studio backend: axial bar, beam and 2D truss finite element solvers."""
+import{r as e}from"./pdf-BZFJtvyz.js";var t=`https://cdn.jsdelivr.net/pyodide/v0.28.3/full/`,n=Object.assign({"../../../fem_studio/app/__init__.py":`"""FEM Studio backend: axial bar, beam and 2D truss finite element solvers."""
 
 __version__ = "1.0.0"
 `,"../../../fem_studio/app/core/__init__.py":``,"../../../fem_studio/app/core/fem.py":`"""Problem-independent finite element machinery.\r

@@ -123,7 +123,7 @@ export function Viewport() {
       )}
 
       {/* toolbar */}
-      <div className="absolute right-3 top-3 flex max-w-[60%] flex-wrap items-center justify-end gap-1.5">
+      <div className="vp-toolbar absolute right-3 top-3 flex max-w-[60%] flex-wrap items-center justify-end gap-1.5">
         {field && (
           <>
             <select className="btn btn-sm" value={fieldKey} onChange={(e) => setView({ field: e.target.value })} aria-label="Result" data-testid="field-select">
@@ -131,7 +131,7 @@ export function Viewport() {
             </select>
             <div className="flex overflow-hidden rounded-md border border-ink-600">
               {[['9 bands', true], ['Smooth', false]].map(([l, b]) => (
-                <button key={String(l)} className="px-2 py-1 text-xs" style={view.bands === b ? { background: 'var(--color-accent)', color: '#0d1020' } : { background: 'var(--color-ink-800)' }}
+                <button key={String(l)} className="px-2 py-1 text-xs" style={view.bands === b ? { background: 'var(--color-accent)', color: '#fff' } : { background: 'var(--color-ink-800)' }}
                   onClick={() => setView({ bands: b as boolean })}>{l}</button>
               ))}
             </div>
@@ -147,7 +147,7 @@ export function Viewport() {
         {toggle('showLoads', 'Loads')}
         {kind === 'truss' && (
           <button className="btn btn-sm" aria-pressed={view.editMode} data-testid="edit-mode"
-            style={view.editMode ? { background: 'var(--color-accent)', color: '#0d1020' } : undefined}
+            style={view.editMode ? { background: 'var(--color-accent)', color: '#fff' } : undefined}
             onClick={() => setView({ editMode: !view.editMode })}>✎ Edit</button>
         )}
         <button className="btn btn-sm" onClick={() => setResetN((n) => n + 1)}>⟲ View</button>
@@ -156,9 +156,9 @@ export function Viewport() {
 
       {/* deformation scale */}
       {field && (
-        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-ink-950/75 px-3 py-2 text-xs backdrop-blur">
+        <div className="vp-scale absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-ink-950/75 px-3 py-2 text-xs backdrop-blur">
           <span className="text-ink-300">True scale</span>
-          <input type="range" min={0} max={1000} value={sliderVal} className="w-48 accent-[#7c9cff]" aria-label="Deformation scale"
+          <input type="range" min={0} max={1000} value={sliderVal} className="w-48 accent-[#4f8cff]" aria-label="Deformation scale"
             onChange={(e) => setView({ scale: 10 ** ((Number(e.target.value) / 1000) * Math.log10(maxS)) })} />
           <span className="text-ink-300">Exaggerated</span>
           <span className="num w-20 text-ink-100">×{fmt(scale, 3)}</span>

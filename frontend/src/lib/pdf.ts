@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { ModuleKind, SolveResponse } from '../api/types';
 import { figToPng } from '../components/Plot';
+import { projectInfo } from '../config/projectInfo';
 import { MODULES } from '../modules';
 import type { Model } from '../modules/types';
 import { diagramFigure, diagramHeight } from './diagrams';
@@ -21,7 +22,7 @@ export function latin(s: string): string {
   return out;
 }
 
-const ACCENT: [number, number, number] = [124, 156, 255];
+const ACCENT: [number, number, number] = [79, 140, 255];
 
 export async function exportPdf(kind: ModuleKind, model: Model, res: SolveResponse, canvas: HTMLCanvasElement | null): Promise<void> {
   const def = MODULES[kind];
@@ -67,6 +68,66 @@ export async function exportPdf(kind: ModuleKind, model: Model, res: SolveRespon
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
   };
+
+  // cover page with project credits (from config/projectInfo)
+  {
+    const P = projectInfo;
+    doc.setFillColor(8, 11, 16);
+    doc.rect(0, 0, W, H, 'F');
+    doc.setDrawColor(...ACCENT);
+    doc.setLineWidth(0.4);
+    doc.line(M, 70, W - M, 70);
+    doc.setTextColor(79, 140, 255);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text(latin(P.subtitle.toUpperCase()), M, 52, { charSpace: 1.2 });
+    doc.setTextColor(232, 236, 242);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(34);
+    doc.text(latin(P.title.toUpperCase()), M, 65, { charSpace: 2 });
+    doc.setFontSize(18);
+    doc.text(latin(`${def.title} analysis report`), M, 86);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(151, 162, 180);
+    doc.text(latin(new Date().toLocaleString()), M, 94);
+    let cy = 140;
+    doc.setFontSize(8.5);
+    doc.setTextColor(63, 213, 242);
+    doc.text('PROJECT DEVELOPED BY STUDENTS OF', M, cy, { charSpace: 1 });
+    doc.setTextColor(232, 236, 242);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text(latin(P.university.toUpperCase()), M, cy + 8);
+    cy += 24;
+    for (const m of P.team) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(232, 236, 242);
+      doc.text(latin(m.name), M, cy);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(151, 162, 180);
+      doc.text(latin(`Roll No. ${m.rollNo}`), W - M, cy, { align: 'right' });
+      cy += 9;
+    }
+    cy += 10;
+    doc.setFontSize(8.5);
+    doc.setTextColor(63, 213, 242);
+    doc.text('PROJECT GUIDE', M, cy, { charSpace: 1 });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(232, 236, 242);
+    doc.text(latin(P.guide.name), M, cy + 8);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(151, 162, 180);
+    doc.text(latin(`${P.guide.designation}, ${P.guide.department}`), M, cy + 14);
+    doc.text(latin(P.guide.university), M, cy + 19);
+    doc.setFontSize(8);
+    doc.text(latin('All values in this report were computed by the FEM Studio solver.'), M, H - M);
+    doc.addPage();
+  }
 
   // title
   doc.setFillColor(19, 22, 25);

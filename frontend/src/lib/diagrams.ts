@@ -4,7 +4,7 @@ import type { Model } from '../modules/types';
 import { fmt } from './format';
 import { dimLabel } from './units';
 
-const ACCENT = '#7c9cff';
+const ACCENT = '#4f8cff';
 const GRID = '#262b32';
 const TXT = '#c4cad2';
 
@@ -78,7 +78,7 @@ function stacked(panels: Panel[], xUnit: string, extra?: { data: Record<string, 
     };
     data.push({
       x: p.x, y: p.y, type: 'scatter', mode: 'lines', xaxis: 'x', yaxis: ya, name: p.name,
-      line: { color: ACCENT, width: 2.2 }, fill: 'tozeroy', fillcolor: 'rgba(124,156,255,0.13)',
+      line: { color: ACCENT, width: 2.2 }, fill: 'tozeroy', fillcolor: 'rgba(79,140,255,0.13)',
       hovertemplate: `%{y:.5~g} ${p.unit === '-' ? '' : p.unit}`,
     });
     for (const mk of markers(p.x, p.y)) {
@@ -111,7 +111,7 @@ function beamLoading(model: Model) {
   dl.forEach(([a, b, w1, w2]) => {
     data.push({
       x: [a, a, b, b, a], y: [0, w1, w2, 0, 0], xaxis: 'x', yaxis: 'y', mode: 'lines', fill: 'toself',
-      fillcolor: 'rgba(124,156,255,0.22)', line: { color: ACCENT, width: 1.5 }, name: 'w',
+      fillcolor: 'rgba(79,140,255,0.22)', line: { color: ACCENT, width: 1.5 }, name: 'w',
       hovertemplate: `w %{y:.4~g} ${dimLabel('dist', u)}`,
     });
   });

@@ -145,7 +145,7 @@ export function InputPanel() {
           if (s.kind === 'check')
             return (
               <label key={s.key} className="flex items-center gap-2 text-[13px] text-ink-200">
-                <input type="checkbox" className="accent-[#7c9cff]" checked={model.scalars[s.key] === '1'} onChange={(e) => setScalar(s.key, e.target.checked ? '1' : '0')} />
+                <input type="checkbox" className="accent-[#4f8cff]" checked={model.scalars[s.key] === '1'} onChange={(e) => setScalar(s.key, e.target.checked ? '1' : '0')} />
                 {s.label}
               </label>
             );

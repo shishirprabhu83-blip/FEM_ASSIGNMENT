@@ -10,7 +10,8 @@ import type { SceneModel } from '../modules/types';
 import type { ViewState } from '../store/studio';
 import { partCentroid, partGeometry } from './geometry';
 import { makeContourMaterial } from './material';
-import { Arrow, C_LOAD, Dimension, Label, MomentArrow, Support } from './Symbols';
+import { useTheme } from '../lib/theme';
+import { Arrow, C_GHOST, C_LOAD, C_STEEL, Dimension, Label, MomentArrow, Support } from './Symbols';
 
 export interface SceneProps {
   scene: SceneModel;
@@ -80,7 +81,7 @@ function Parts({ parts, field, scale, view }: { parts: PartSpec[]; field: FieldR
           <mesh geometry={x.g} material={mat} />
           {field && view.showUndeformed && (
             <lineSegments geometry={edges[i]}>
-              <lineBasicMaterial color="#e6e9ed" transparent opacity={0.28} />
+              <lineBasicMaterial color={C_GHOST} transparent opacity={0.28} />
             </lineSegments>
           )}
         </group>
@@ -323,7 +324,7 @@ function TrussNodes({ scene, xf, field, scale, view, onAddNode, onAddMember, sna
           onPointerOut={edit ? () => { document.body.style.cursor = ''; } : undefined}
         >
           <sphereGeometry args={[edit ? 0.2 : 0.13, 20, 16]} />
-          <meshStandardMaterial color={edit ? '#7c9cff' : '#dfe4ea'} metalness={0.3} roughness={0.4} />
+          <meshStandardMaterial color={edit ? C_LOAD : C_STEEL} metalness={0.3} roughness={0.4} />
         </mesh>
       ))}
       {edit && (
@@ -367,7 +368,7 @@ function EditGrid({ xf, snap }: { xf: Xf; snap: number }) {
   }, [xf, snap]);
   return (
     <lineSegments geometry={geo}>
-      <lineBasicMaterial color="#7c9cff" transparent opacity={0.12} />
+      <lineBasicMaterial color="#4f8cff" transparent opacity={0.12} />
     </lineSegments>
   );
 }
@@ -376,8 +377,9 @@ function EditGrid({ xf, snap }: { xf: Xf; snap: number }) {
 export function SceneContents(props: SceneProps) {
   const { scene, xf, parts, field, scale, view } = props;
   const showLoads = view.showLoads;
+  const theme = useTheme((t) => t.theme); // remount on theme change so every symbol picks up the new colours
   return (
-    <group>
+    <group key={theme}>
       <ambientLight intensity={0.7} />
       <directionalLight position={[6, 10, 12]} intensity={1.4} />
       <Parts parts={parts} field={field} scale={scale} view={view} />

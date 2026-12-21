@@ -3,9 +3,22 @@ import { ScreenLabel } from './labels';
 import { useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 
-export const C_SUPPORT = '#b9c1cc';
-export const C_LOAD = '#7c9cff';
-export const C_DIM = '#8f98a5';
+/* Scene colours. `let` exports are live bindings: applySceneTheme swaps them and the
+   scene re-renders (SceneContents subscribes to the theme). */
+export let C_SUPPORT = '#b9c1cc';
+export let C_LOAD = '#4f8cff';
+export let C_DIM = '#8f98a5';
+export let C_STEEL = '#dfe4ea';
+export let C_GHOST = '#e6e9ed';
+
+export function applySceneTheme(t: 'dark' | 'light') {
+  const dark = t === 'dark';
+  C_SUPPORT = dark ? '#b9c1cc' : '#4a5567';
+  C_LOAD = dark ? '#4f8cff' : '#2456d6';
+  C_DIM = dark ? '#8f98a5' : '#5b6678';
+  C_STEEL = dark ? '#dfe4ea' : '#7d8899';
+  C_GHOST = dark ? '#e6e9ed' : '#1b2538';
+}
 
 type V2 = [number, number];
 

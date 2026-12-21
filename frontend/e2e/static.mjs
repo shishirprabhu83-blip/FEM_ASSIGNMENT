@@ -36,8 +36,11 @@ for (let t0 = Date.now(); ; ) {
   await new Promise((r) => setTimeout(r, 300));
 }
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-domain-blocking-for-3d-apis', '--disable-gpu-process-crash-limit'] });
+// the intro is checked separately below; the solver checks start past it
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+await ctx.addInitScript(() => { try { localStorage.setItem('fem.introSeen', '1'); } catch { /* */ } });
+const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => { errors.push(String(e)); console.log('  [pageerror]', String(e).slice(0, 300)); });
 page.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('  [console.error]', m.text().slice(0, 300)); } });
@@ -86,6 +89,105 @@ for (const c of cases) {
   } catch (e) {
     ok(false, `${c.kind} aborted: ${String(e).split('\n')[0]}`);
   }
+}
+
+console.log('Redesign');
+try {
+  // intro on a first visit, skippable, remembered
+  const fresh = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+  fresh.on('pageerror', (e) => { errors.push(String(e)); console.log('  [pageerror]', String(e).slice(0, 300)); });
+  await fresh.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await fresh.getByTestId('intro').waitFor({ timeout: 10000 });
+  ok(true, 'intro shown on first visit');
+  await fresh.waitForTimeout(6500);
+  await fresh.screenshot({ path: path.join(root, 'e2e', 'shots', 'intro.png') }).catch(() => {});
+  await fresh.getByTestId('skip-intro').click();
+  await fresh.getByTestId('intro').waitFor({ state: 'detached', timeout: 5000 });
+  ok(await fresh.evaluate(() => localStorage.getItem('fem.introSeen')) === '1', 'intro skipped and remembered');
+  await fresh.goto('about:blank');
+  await fresh.goto(URL, { waitUntil: 'commit', timeout: 90000 });
+  await fresh.getByTestId('home').waitFor({ timeout: 60000 });
+  await fresh.waitForTimeout(800);
+  ok((await fresh.getByTestId('intro').count()) === 0, 'intro not shown again');
+  await fresh.close();
+
+  // landing + theme
+  await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await tid('home').waitFor();
+  await page.waitForTimeout(5500);
+  await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'landing-dark.png') }).catch(() => {});
+  for (const id of ['simulation', 'structures', 'methodology', 'about']) {
+    await tid(`nav-${id}`).click();
+    await page.waitForTimeout(900);
+    const [top, atEnd] = await page.evaluate((i) => [document.getElementById(i)?.getBoundingClientRect().top ?? 9999,
+      window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2], id);
+    ok(Math.abs(top) < 120 || (atEnd && top < 950), `nav "${id}" scrolls to its section (top ${Math.round(top)} px${atEnd ? ', page end' : ''})`);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tid('theme-toggle').click();
+  await page.waitForTimeout(600);
+  ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'theme toggles to light');
+  await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'landing-light.png') }).catch(() => {});
+  await page.goto('about:blank');
+  await page.goto(URL, { waitUntil: 'commit', timeout: 90000 });
+  await tid('home').waitFor({ timeout: 60000 });
+  ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'theme persists after reload');
+
+  // team page: names come from config/projectInfo
+  await tid('nav-team').click();
+  await tid('team-page').waitFor({ timeout: 5000 });
+  await page.waitForTimeout(5500);
+  const team = await tid('team-credits').innerText();
+  ok(['Shishir Prabhu', 'Pavankumar Pauskar', 'Bhimaji Kulkarni', 'Krishnaraja', '139', '161', '134'].every((n) => team.toUpperCase().includes(n.toUpperCase())), 'team page lists members, roll numbers and guide');
+  await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'team-light.png'), fullPage: true }).catch(() => {});
+  await tid('theme-toggle').click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'team-dark.png'), fullPage: true }).catch(() => {});
+
+  // workspace: footer credits + presentation mode on the real solver
+  await page.goto(`${URL}#/truss`, { waitUntil: 'domcontentloaded' });
+  await tid('workspace').waitFor({ timeout: 15000 });
+  ok(await tid('credits-footer').isVisible(), 'workspace footer shows credits');
+  await page.waitForFunction(() => /ready/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 180000 });
+  await tid('examples').click();
+  await tid('example-0').click();
+  await tid('present').click();
+  await tid('presentation').waitFor();
+  const seen = [];
+  for (let i = 0; i < 9; i++) {
+    seen.push((await tid('presentation').locator('h3').innerText()).trim());
+    if (i === 4) {
+      await tid('field-select').waitFor({ state: 'attached', timeout: 120000 });
+      await page.waitForTimeout(6500);
+      await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'present-solved.png') }).catch(() => {});
+    }
+    if (i === 7) { ok((await tid('present-panel').locator('[data-testid="step-card"]').count()) === 10, 'presentation shows all 10 calculation steps'); }
+    if (i === 8) {
+      ok((await tid('present-panel').locator('.eq-row').count()) > 0, 'presentation shows the equilibrium check');
+      await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'present-equilibrium.png') }).catch(() => {});
+      break;
+    }
+    await tid('present-next').click();
+    await page.waitForTimeout(700);
+  }
+  ok(seen.length === 9, `presentation walks ${seen.length} slides`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok((await tid('presentation').count()) === 0, 'Esc leaves presentation mode');
+  await tid('tab-Steps').click();
+  ok(await tid('copy-steps').isVisible() && await tid('export-steps').isVisible(), 'steps have copy and export');
+  await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'workspace-dark.png') }).catch(() => {});
+
+  // tablet layout: drawers instead of squeezed panels
+  await page.setViewportSize({ width: 900, height: 1100 });
+  await page.waitForTimeout(400);
+  ok(await tid('toggle-inputs').isVisible(), 'tablet: inputs drawer button');
+  await tid('toggle-inputs').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'tablet-inputs.png') }).catch(() => {});
+  await page.setViewportSize({ width: 1600, height: 950 });
+} catch (e) {
+  ok(false, `redesign checks aborted: ${String(e).split('\n')[0]}`);
 }
 
 console.log('Errors');

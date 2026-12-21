@@ -1,5 +1,6 @@
 import Plotly from 'plotly.js-dist-min';
 import { useEffect, useRef } from 'react';
+import { themed, useTheme } from '../lib/theme';
 
 export type Fig = { data: Record<string, unknown>[]; layout: Record<string, unknown> };
 
@@ -8,11 +9,13 @@ const CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: [
 /** Minimal Plotly wrapper: Plotly.react on change, resize with the container. */
 export function Plot({ fig, className, testId }: { fig: Fig; className?: string; testId?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const theme = useTheme((s) => s.theme);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    void Plotly.react(el, fig.data as never, fig.layout as never, CONFIG as never);
-  }, [fig]);
+    const f = themed(fig, theme);
+    void Plotly.react(el, f.data as never, f.layout as never, CONFIG as never);
+  }, [fig, theme]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
