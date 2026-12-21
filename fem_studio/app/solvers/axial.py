@@ -16,7 +16,7 @@ import numpy as np
 
 from ..core.fem import (assemble, assemble_vector, equilibrium_entry, merge_points, node_at,
                         solve_system, to_json)
-from ..core.report import STEP_TITLES, StepLog, bc_method_text, fmt, matrix_block, table
+from ..core.report import STEP_TITLES, StepLog, bc_method_text, fmt, matrix_block, penalty_reactions, penalty_text, solve_step, table
 from ..errors import FEMError
 from ..schemas import AxialRequest
 from ..units import AREA, AREA_LABEL, Converter
@@ -372,14 +372,9 @@ def _axial_steps(steps, req, cv, segs, xs, elems, pls, dls, sw, K, F, F_point, F
     for g in gaps:
         state = "closed → treated as prescribed" if g["node"] in contact else "open → no restraint"
         bc_text.append(f"Gap at node {g['node'] + 1}: {fmt(g['gap'])} m, {state}")
-    steps.add(STEP_TITLES[4], text=bc_method_text(sol.method, sol.penalty_C) + bc_text)
+    steps.add(STEP_TITLES[4], text=bc_method_text(sol.method, sol.penalty_C) + bc_text + penalty_text(sol))
     # 6
-    if sol.reduced_K.size:
-        steps.add(STEP_TITLES[5], text=["Reduced system to solve:"], matrices=[
-            matrix_block("K_reduced", sol.reduced_K, sol.reduced_labels, sol.reduced_labels, "N/m"),
-            matrix_block("F_reduced", sol.reduced_F, sol.reduced_labels, unit="N", vector=True)])
-    else:
-        steps.add(STEP_TITLES[5], text=["Every DOF is prescribed; there is nothing to solve."])
+    steps.add(STEP_TITLES[5], **solve_step(sol))
     # 7
     txt = []
     if gaps:
@@ -407,7 +402,9 @@ def _axial_steps(steps, req, cv, segs, xs, elems, pls, dls, sw, K, F, F_point, F
                                                                 f"N ({cv.u_force})", f"N start ({cv.u_force})", f"N end ({cv.u_force})"], rows)])
     # 9
     eqs = [f"R{r['node']} = (K u − F) at {labels[r['node'] - 1]} = {fmt(sol.R[r['node'] - 1])} N ({r['support']})" for r in reactions]
-    steps.add(STEP_TITLES[8], text=["{R} = [K]{u} − {F} at the restrained DOFs."], equations=eqs)
+    steps.add(STEP_TITLES[8], text=["{R} = [K]{u} − {F} at the restrained DOFs."
+                                    + (" With the penalty method this equals R = −C(u − a)." if sol.method == "penalty" else "")],
+              equations=penalty_reactions(sol) + eqs)
     # 10
     steps.add(STEP_TITLES[9], equations=[
         f"ΣFx = Σ applied + Σ reactions = {fmt(eq['applied'])} + ({fmt(eq['reactions'])}) = {fmt(eq['residual'])} {cv.u_force}",

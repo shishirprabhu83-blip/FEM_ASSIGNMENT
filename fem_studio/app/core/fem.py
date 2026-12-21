@@ -93,6 +93,9 @@ class LinearSolution:
     reduced_labels: List[str]
     penalty_C: Optional[float] = None
     free_residual: float = 0.0
+    penalty_factor: Optional[float] = None
+    k_max: Optional[float] = None
+    prescribed: Dict[int, float] = field(default_factory=dict)
     notes: List[str] = field(default_factory=list)
 
 
@@ -128,6 +131,7 @@ def solve_system(
         check_stability(K[np.ix_(free, free)], [labels[i] for i in free], warnings)
 
     C = None
+    k_max = None
     if method == "elimination":
         if free:
             Kff = K[np.ix_(free, free)]
@@ -144,7 +148,8 @@ def solve_system(
         else:
             red_K, red_F, red_lab = np.zeros((0, 0)), np.zeros(0), []
     elif method == "penalty":
-        C = penalty_factor * float(np.max(np.abs(K)))
+        k_max = float(np.max(np.abs(K)))
+        C = penalty_factor * k_max
         Km = K.copy()
         Fm = F.copy()
         for i in fixed:
@@ -179,6 +184,8 @@ def solve_system(
         u=u, R=R_out, free=free, fixed=fixed, method=method,
         reduced_K=red_K, reduced_F=red_F, reduced_labels=red_lab,
         penalty_C=C, free_residual=free_res,
+        penalty_factor=penalty_factor if method == "penalty" else None, k_max=k_max,
+        prescribed={i: float(prescribed[i]) for i in fixed},
     )
 
 

@@ -183,3 +183,56 @@ describe('examples', () => {
     expect(validateProblem({ kind: 'shell' })).toContain('kind: must be axial, beam or truss');
   });
 });
+
+describe('axial bar with a gap, penalty method', () => {
+  const Q = (P: string, extra = '') => `Consider a bar shown in the figure. An axial load P = ${P} is applied at its midpoint. Using the penalty method of handling boundary conditions, determine the support reactions.${extra}
+
+Figure, in words
+
+A horizontal bar is fixed to a rigid wall at its left end. The axial load P acts at the midpoint, pointing right. The bar is 300 mm long, with 150 mm on each side of the load. A gap of 0.12 mm separates the right end from a second rigid wall.`;
+
+  it('reads one 300 mm segment, a fixed left end, a midpoint load to the right, the gap and the method', () => {
+    const r = run(Q('16 kN'));
+    expect(r.kind).toBe('axial');
+    const p = r.problem as AxialProblem;
+    expect(p.segments).toHaveLength(1);
+    close(p.segments[0].length!.si, 0.3);
+    expect(p.supports).toEqual([{ at: 'left', type: 'fixed' }]);
+    close(p.gap!.si, 0.12e-3);
+    expect(p.loads).toHaveLength(1);
+    expect(p.loads[0].x).toEqual({ frac: 0.5, text: 'midspan' });
+    expect(p.loads[0].dir).toBe(1);
+    close(p.loads[0].P.si, 16e3);
+    expect(p.bcMethod).toBe('penalty');
+    // A and E are not in this text: the app must ask for them, and only them
+    expect(blocking(p).map((f) => f.label)).toEqual(['Cross-sectional area', "Young's modulus E"]);
+  });
+
+  it('builds a penalty model with C = 10⁴ × max K, and follows changed values', () => {
+    const p = run(Q('60 kN', ' Take A = 250 mm² and E = 200 GPa.')).problem!;
+    const req = MODULES.axial.buildRequest(generate(p).model) as Record<string, any>;
+    expect(req.options).toEqual({ bc_method: 'penalty', penalty_factor: 10000 });
+    expect(req.point_loads).toEqual([{ x: 0.15, P: 60 }]);
+    expect(req.segments).toHaveLength(1);
+    expect(req.segments[0].A).toBe(250);
+    expect(req.supports).toEqual([{ x: 0, type: 'fixed' }, { x: 0.3, type: 'gap', gap: 0.12, direction: '+x' }]);
+  });
+
+  it('reads position and direction from a clause of a longer sentence', () => {
+    const p = run('An axial load P = 60 kN is applied to a bar as shown. The bar has A = 250 mm2, E = 20 GPa and is 300 mm long, fixed at its left end, with P at its midpoint acting to the right. A gap of 1.2 mm exists between the right end and a rigid wall. Using the penalty approach, find the displacements and support reactions.').problem as AxialProblem;
+    expect(p.loads[0].x?.frac).toBe(0.5);
+    expect(p.loads[0].dir).toBe(1);
+    expect(p.supports).toEqual([{ at: 'left', type: 'fixed' }]);
+    expect(blocking(p)).toEqual([]);
+  });
+
+  it('reads the method for beams and trusses too, and defaults to elimination', () => {
+    const b = run('A simply supported beam of span 6 m carries a point load of 20 kN at midspan. E = 200 GPa, I = 8e7 mm4. Use the penalty approach to find the reactions.').problem!;
+    expect(b.bcMethod).toBe('penalty');
+    expect(generate(b).model.bcMethod).toBe('penalty');
+    const e = run('A simply supported beam of span 6 m carries a point load of 20 kN at midspan. E = 200 GPa, I = 8e7 mm4.').problem!;
+    expect(e.bcMethod).toBeUndefined();
+    expect(generate(e).model.bcMethod).toBe('elimination');
+    expect(MODULES.beam.buildRequest(generate(e).model)).toMatchObject({ options: { bc_method: 'elimination' } });
+  });
+});

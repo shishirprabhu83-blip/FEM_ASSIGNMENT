@@ -13,6 +13,8 @@ export default defineConfig({
   // GitHub Pages serves the site from /<repo-name>/; the deploy workflow sets BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
+  // the in-browser solver runs in a module worker (src/api/pyodide.worker.ts)
+  worker: { format: 'es' },
   // the in-browser solver build (VITE_SOLVER=browser) bundles ../fem_studio/app/*.py
   server: { port: 5173, proxy, fs: { allow: ['..'] } },
   preview: { port: 4173, proxy },

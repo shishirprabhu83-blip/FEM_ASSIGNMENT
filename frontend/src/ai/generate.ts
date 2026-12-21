@@ -10,6 +10,20 @@ import { resolvePos, type AxialProblem, type BeamProblem, type Problem, type Tru
 
 const n = (x: number) => String(Number(x.toPrecision(10)));
 
+/**
+ * Boundary-condition method. The penalty method uses the textbook factor: C = 10⁴ × max|K_ij|.
+ * Returns the Model fields to spread in (bcMethod, and scalars.penaltyFactor is added by withPenalty).
+ */
+export const PENALTY_FACTOR = '10000';
+const bc = (p: Problem): { bcMethod: 'elimination' | 'penalty' } => ({ bcMethod: p.bcMethod === 'penalty' ? 'penalty' : 'elimination' });
+function withPenalty(g: Generated): Generated {
+  if (g.model.bcMethod !== 'penalty') return g;
+  g.model.scalars = { ...g.model.scalars, penaltyFactor: PENALTY_FACTOR };
+  const s = g.stages.find((st) => st.n === 4);
+  if (s) s.detail += '; penalty method, C = 10⁴ × max|Kij|';
+  return g;
+}
+
 export interface Stage {
   /** 1..6: interpretation, geometry, material, boundary conditions, loads, mesh */
   n: number;
@@ -41,7 +55,7 @@ function beamModel(p: BeamProblem): Generated {
   const uvls = p.uvls.map((u) => ({ x_start: n(at(u.x1)), x_end: n(at(u.x2)), w_start: n(((u.down ? -1 : 1) * u.w1.si) / 1e3), w_end: n(((u.down ? -1 : 1) * u.w2.si) / 1e3) }));
   const model: Model = {
     units: { ...DEFAULT_UNITS, length: 'm', force: 'kN', modulus: 'GPa', inertia: 'mm4', small: 'mm' },
-    bcMethod: 'elimination',
+    ...bc(p),
     scalars: { length: n(L) },
     tables: { sections: [sec], supports, point_loads, point_moments, udls, uvls },
   };
@@ -72,7 +86,7 @@ function axialModel(p: AxialProblem): Generated {
   const point_loads = p.loads.map((l) => ({ x: n(resolvePos(l.x!, L)!), P: n((l.dir * l.P.si) / 1e3) }));
   const model: Model = {
     units: { ...DEFAULT_UNITS, length: 'm', force: 'kN', modulus: 'GPa', area: 'mm2', small: 'mm' },
-    bcMethod: 'elimination',
+    ...bc(p),
     scalars: { selfWeight: '0', gravity: '+x' },
     tables: { materials, segments, supports, point_loads, distributed_loads: [] },
   };
@@ -98,7 +112,7 @@ function trussModel(p: TrussProblem): Generated {
   const id = (s: string) => idMap.get(s)!;
   const model: Model = {
     units: { ...DEFAULT_UNITS, length: 'm', force: 'kN', modulus: 'GPa', area: 'mm2', small: 'mm' },
-    bcMethod: 'elimination',
+    ...bc(p),
     scalars: {},
     tables: {
       materials: [{ id: '1', E: n(p.E!.si / 1e9), alpha: '' }],
@@ -125,5 +139,5 @@ function trussModel(p: TrussProblem): Generated {
 export function generate(p: Problem): Generated {
   const b = blocking(p);
   if (b.length) throw new NotReady(`Still needed: ${b.map((f) => f.label).join(', ')}`);
-  return p.kind === 'beam' ? beamModel(p) : p.kind === 'axial' ? axialModel(p) : trussModel(p);
+  return withPenalty(p.kind === 'beam' ? beamModel(p) : p.kind === 'axial' ? axialModel(p) : trussModel(p));
 }

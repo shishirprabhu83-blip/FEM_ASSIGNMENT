@@ -1,6 +1,6 @@
 import { fmt } from '../lib/format';
 import { DEFAULT_UNITS, requestUnits, type Units } from '../lib/units';
-import { cellKey, directIssue, mergePositions, nextId, num, opt, validateCells } from './common';
+import { cellKey, directIssue, mergePositions, nextId, num, opt, solveOptions, validateCells } from './common';
 import type { Errors, Example, Model, ModuleDef, Row, SceneDim, SceneModel, TableSpec } from './types';
 
 const UX = ['pin', 'roller_y', 'displacement'];
@@ -106,7 +106,7 @@ function buildRequest(m: Model) {
   const mats = new Map((m.tables.materials ?? []).map((r) => [r.id, r]));
   return {
     ...requestUnits(m.units),
-    options: { bc_method: m.bcMethod },
+    options: solveOptions(m),
     nodes: (m.tables.nodes ?? []).map((r) => ({ id: num(r, 'id'), x: num(r, 'x'), y: num(r, 'y') })),
     members: (m.tables.members ?? []).map((r) => {
       const mat = mats.get(r.material) ?? {};

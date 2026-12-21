@@ -34,8 +34,12 @@ export interface Section {
   d?: QV;
 }
 
+/** Boundary-condition method the problem asks for ("using the penalty method …"); absent = elimination. */
+export type BcMethod = 'elimination' | 'penalty';
+
 export interface BeamProblem {
   kind: 'beam';
+  bcMethod?: BcMethod;
   material: string | null;
   length: QV | null;
   /** how the supports were described */
@@ -66,6 +70,7 @@ export interface AxialSegment {
 
 export interface AxialProblem {
   kind: 'axial';
+  bcMethod?: BcMethod;
   material: string | null;
   E: QV | null;
   alpha: QV | null;
@@ -87,6 +92,7 @@ export interface TrussNode {
 
 export interface TrussProblem {
   kind: 'truss';
+  bcMethod?: BcMethod;
   material: string | null;
   template: string | null;
   /** coordinates in coordUnit; empty if the geometry could not be read */
@@ -152,6 +158,7 @@ export function validateProblem(p: unknown): string[] {
   const errs: string[] = [];
   if (!isObj(p)) return ['problem: expected an object'];
   if (p.material !== null && !str(p.material)) errs.push('material: expected text or null');
+  if (p.bcMethod !== undefined && p.bcMethod !== null && p.bcMethod !== 'elimination' && p.bcMethod !== 'penalty') errs.push('bcMethod: elimination or penalty');
   const wants = arr(p.wants, 'wants', errs);
   wants.forEach((w, i) => !WANTS.includes(w as Want) && errs.push(`wants.${i}: unknown output "${String(w)}"`));
   if (p.kind === 'beam') {

@@ -1,6 +1,6 @@
 import { fmt } from '../lib/format';
 import { DEFAULT_UNITS, dimLabel, requestUnits, smallToLength, type Units } from '../lib/units';
-import { cellKey, directIssue, dimsAlong, loadLabel, mergePositions, nearestIndex, nextId, num, numOr, opt, validateCells } from './common';
+import { cellKey, directIssue, dimsAlong, loadLabel, mergePositions, nearestIndex, nextId, num, numOr, opt, solveOptions, validateCells } from './common';
 import type { Errors, Example, Model, ModuleDef, Row, SceneModel, TableSpec } from './types';
 
 const tables: TableSpec[] = [
@@ -133,7 +133,7 @@ function buildRequest(m: Model) {
   });
   return {
     ...requestUnits(m.units),
-    options: { bc_method: m.bcMethod },
+    options: solveOptions(m),
     segments,
     point_loads: (m.tables.point_loads ?? []).map((r) => ({ x: num(r, 'x'), P: num(r, 'P') })),
     distributed_loads: (m.tables.distributed_loads ?? []).map((r) => ({

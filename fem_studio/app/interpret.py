@@ -38,11 +38,14 @@ POS = _obj({
     "text": {"type": "string", "description": "e.g. 'midspan', 'free end', '2 m from left'"},
 })
 WANTS = {"type": "array", "items": {"type": "string", "enum": ["reactions", "moment", "shear", "deflection", "slope", "stress", "displacement", "forces", "elongation"]}}
+BC_METHOD = _nullable({"type": "string", "enum": ["elimination", "penalty"],
+                       "description": "boundary-condition method the text asks for; null if it names none"})
 MATERIAL = _nullable({"type": "string", "description": "material named in the text (lower case), e.g. steel, aluminium"})
 
 BEAM = _obj({
     "kind": {"type": "string", "enum": ["beam"]},
     "material": MATERIAL,
+    "bcMethod": BC_METHOD,
     "length": _nullable(QV),
     "supportKind": _nullable({"type": "string", "enum": ["simply_supported", "cantilever", "fixed_fixed", "propped_cantilever", "overhanging", "explicit"]}),
     "supports": {"type": "array", "items": _obj({"x": POS, "type": {"type": "string", "enum": ["fixed", "pinned", "roller"]}})},
@@ -57,6 +60,7 @@ BEAM = _obj({
 AXIAL = _obj({
     "kind": {"type": "string", "enum": ["axial"]},
     "material": MATERIAL,
+    "bcMethod": BC_METHOD,
     "E": _nullable(QV), "alpha": _nullable(QV), "deltaT": _nullable(QV),
     "segments": {"type": "array", "items": _obj({"length": _nullable(QV), "A": _nullable(QV), "A2": _nullable(QV), "label": _nullable({"type": "string"})})},
     "supports": {"type": "array", "items": _obj({"at": {"type": "string", "enum": ["left", "right"]}, "type": {"type": "string", "enum": ["fixed"]}})},
@@ -67,6 +71,7 @@ AXIAL = _obj({
 TRUSS = _obj({
     "kind": {"type": "string", "enum": ["truss"]},
     "material": MATERIAL,
+    "bcMethod": BC_METHOD,
     "template": _nullable({"type": "string"}),
     "nodes": {"type": "array", "items": _obj({"id": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}})},
     "coordUnit": _nullable({"type": "string", "enum": ["m", "mm"]}),
@@ -104,6 +109,9 @@ Rules:
   fixed at the left is +1. `x` null if the position is not stated.
 - Truss: node coordinates in `coordUnit` (null if the text does not give the unit); members as pairs of node ids; loads Fx, Fy
   in newtons with sign (+x right, +y up).
+- Axial segments are lengths of bar with their own section, in series. A load position is not a segment: "a bar 300 mm
+  long loaded at its midpoint, 150 mm on each side of the load" is ONE segment of 300 mm with the load at frac 0.5.
+- `bcMethod`: "penalty" or "elimination" when the text asks for that method of handling boundary conditions, else null.
 - Record in `notes` every reading that needed interpretation. List the requested outputs in `wants`.
 Return only the JSON object required by the schema."""
 

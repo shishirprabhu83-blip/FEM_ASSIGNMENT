@@ -61,6 +61,38 @@ def test_gap_closes_and_resolves(solve):
     assert any("gap closes" in t for t in d["steps"][6]["text"])
 
 
+def penalty_gap_bar(P_kN, gap_mm=0.12):
+    """Bar fixed at the left, P at the midpoint, gap at the right: A = 250 mm², E = 200 GPa, 2 × 150 mm."""
+    return {"units": {"length": "mm", "force": "kN", "modulus": "GPa", "area": "mm2", "displacement": "mm"},
+            "options": {"bc_method": "penalty", "penalty_factor": 1e4},
+            "segments": [{"length": 300, "E": 200, "A": 250}],
+            "point_loads": [{"x": 150, "P": P_kN}],
+            "supports": [{"x": 0, "type": "fixed"}, {"x": 300, "type": "gap", "gap": gap_mm, "direction": "+x"}]}
+
+
+def test_penalty_gap_closed_shows_hand_working(solve):
+    # free u3 = 60e3 / 333333 = 0.18 mm > 0.12 mm, so the wall is reached
+    d = solve("axial", penalty_gap_bar(60))
+    u = [n["u"] for n in d["nodes"]]
+    assert approx(u[1], 0.15, rel=1e-4) and approx(u[2], 0.12, rel=1e-4)
+    R = {r["node"]: r["value"] for r in d["reactions"]}
+    assert approx(R[1], -50.0, rel=1e-3) and approx(R[3], -10.0, rel=1e-3)
+    bc = d["steps"][4]["text"]
+    assert any(t.startswith("C = 10000 × max|K_ij| = 10000 × 6.6667e8 = 6.6667e12") for t in bc)
+    assert any(t.startswith("Add C to K11") for t in bc) and any(t.startswith("Add C to K33") for t in bc)
+    assert [m["name"] for m in d["steps"][5]["matrices"]] == ["K_modified", "F_modified"]
+    reac = d["steps"][8]["equations"]
+    assert any(e.startswith("R(u1) = −C (u1 − a)") for e in reac) and any(e.startswith("R(u3) = −C (u3 − a)") for e in reac)
+
+
+def test_penalty_gap_open(solve):
+    # P = 16 kN: free u3 = 0.048 mm < 0.12 mm, the wall takes nothing
+    d = solve("axial", penalty_gap_bar(16))
+    assert d["summary"]["gaps"][0]["closed"] is False
+    assert len(d["reactions"]) == 1 and approx(d["reactions"][0]["value"], -16.0, rel=1e-3)
+    assert approx(d["nodes"][2]["u"], 0.048, rel=1e-3)
+
+
 def test_gap_stays_open(solve):
     p = base_bar(point_loads=[{"x": 0.5, "P": 50e3}],
                  supports=[{"x": 0, "type": "fixed"}, {"x": 1.0, "type": "gap", "gap": 2.0}])

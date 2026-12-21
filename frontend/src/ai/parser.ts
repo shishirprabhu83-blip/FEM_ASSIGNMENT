@@ -248,10 +248,10 @@ interface PosCtx {
 /** Positions stated in a piece of text ("at midspan", "at 2 m from the left", "at 1 m and 3 m"). */
 function readPositions(c: Ctx, seg: string, pc: PosCtx): Pos[] {
   const out: Pos[] = [];
-  if (/\bat\s+(?:the\s+)?(?:mid-?span|mid-?point|middle|cent(?:re|er)|mid-?length|half\s+(?:the\s+)?(?:span|length))/.test(seg)) return [{ frac: 0.5, text: 'midspan' }];
+  if (/\bat\s+(?:the\s+|its\s+)?(?:mid-?\s?span|mid-?\s?point|middle|cent(?:re|er)|mid-?\s?length|half\s+(?:the\s+|its\s+)?(?:span|length))/.test(seg)) return [{ frac: 0.5, text: 'midspan' }];
   if (/\bat\s+(?:its\s+|the\s+)?(?:free\s+end|tip|free\s+edge)/.test(seg)) return [pc.freeAtLeft ? { frac: 0, text: 'free end' } : { frac: 1, text: 'free end' }];
-  if (/\bat\s+(?:the\s+)?(?:right(?:-hand)?\s+end|far\s+end|other\s+end|end\s+b\b|extreme\s+right|lower\s+end|bottom\s+end)/.test(seg)) return [{ frac: 1, text: 'right end' }];
-  if (/\bat\s+(?:the\s+)?(?:left(?:-hand)?\s+end|end\s+a\b|upper\s+end|top\s+end)/.test(seg)) return [{ frac: 0, text: 'left end' }];
+  if (/\bat\s+(?:the\s+|its\s+)?(?:right(?:-hand)?\s+end|far\s+end|other\s+end|end\s+b\b|extreme\s+right|lower\s+end|bottom\s+end)/.test(seg)) return [{ frac: 1, text: 'right end' }];
+  if (/\bat\s+(?:the\s+|its\s+)?(?:left(?:-hand)?\s+end|end\s+a\b|upper\s+end|top\s+end)/.test(seg)) return [{ frac: 0, text: 'left end' }];
   if (/\bat\s+(?:the\s+)?(?:quarter|one[- ]quarter)[- ]?(?:span|point|length)?/.test(seg)) return [{ frac: 0.25, text: 'quarter span' }];
   if (/\bat\s+(?:the\s+)?(?:one[- ])?third[- ]?(?:span|point)?/.test(seg)) return [{ frac: 1 / 3, text: 'one-third span' }];
   if (/\bat\s+(?:the\s+)?two[- ]thirds?/.test(seg)) return [{ frac: 2 / 3, text: 'two-thirds span' }];
@@ -493,6 +493,24 @@ function readExtent(c: Ctx, after: string, pc: PosCtx, spanSi: number | null): [
 
 /* ---------------------------------------------------------------- axial bar */
 
+/** "<fixed|clamped|attached …> … at its left end" or "the left end is <fixed …>", not reaching across the other end's name */
+const END_FIXED = (side: 'left' | 'right') =>
+  new RegExp(`(?:fixed|clamped|attached|anchored|welded|built[- ]in)(?:(?!left|right)[^.;]){0,40}?\\b(?:at|to)\\s+(?:its|the)\\s+${side}(?:[- ]hand)?\\s+end|\\b${side}(?:[- ]hand)?\\s+end\\s+(?:is\\s+)?(?:rigidly\\s+)?(?:fixed|clamped|attached|anchored|welded|built[- ]in)`);
+
+/** Direction words for an axial load: +1 right, -1 left, 0 not stated. */
+const AXIAL_RIGHT = /to\s+the\s+right|rightward|\+\s*x|positive\s+x|away\s+from\s+the\s+(?:fixed|wall|support)|(?:pointing|directed|acting|acts?|pushing|pulling)\s+(?:to(?:wards?)?\s+the\s+)?right\b|towards?\s+the\s+right/;
+const AXIAL_LEFT = /to\s+the\s+left|leftward|-\s*x\s+direction|negative\s+x|towards?\s+the\s+(?:fixed|wall|support)|(?:pointing|directed|acting|acts?|pushing|pulling)\s+(?:to(?:wards?)?\s+the\s+)?left\b|towards?\s+the\s+left/;
+
+/**
+ * Clauses about the load that hold no number, joined per sentence: "The axial load P acts at the midpoint, pointing
+ * right." or "…, with P at its midpoint acting to the right." Clauses about supports, walls or gaps are left out.
+ */
+const loadSentences = (low: string) =>
+  low.split(/[.;\n?]/)
+    .filter((t) => /\b(?:load|force|p)\b/.test(t))
+    .map((t) => t.split(',').filter((part) => !/⟦\d+⟧|\bgap\b|clearance|fixed|clamped|support|wall|attached|anchored/.test(part)).join(','))
+    .filter((t) => t.trim());
+
 function parseAxial(c: Ctx): AxialProblem {
   const low = c.low;
   const p: AxialProblem = {
@@ -560,6 +578,7 @@ function parseAxial(c: Ctx): AxialProblem {
     if (/\bat\s+(?:a\s+)?(?:distance\s+(?:of\s+)?)?(?:x\s*=\s*)?$|from\s+(?:x\s*=\s*)?$|to\s+(?:x\s*=\s*)?$|x\s*=\s*$/.test(b)) return false;
     if (/(?:elongat|extension|deform|displac|shorten|move|thick|width|breadth|depth|side)\w*\s*(?:of|=|is|by)?\s*$/.test(b)) return false;
     if (/^\s*(?:from|thick|wide|deep|square|side)/.test(a)) return false;
+    if (/^\s*(?:on\s+)?(?:each|either|both)\s+sides?|^\s*(?:to|on)\s+(?:the\s+)?(?:left|right)\s+of\s+(?:the\s+)?(?:load|force)/.test(a)) return false;
     return true;
   });
   // "two segments each 500 mm long"
@@ -591,9 +610,9 @@ function parseAxial(c: Ctx): AxialProblem {
   // supports
   if (/(?:fixed|held|clamped|restrained)\s+(?:rigidly\s+)?(?:at|between)\s+both\s+ends|both\s+ends\s+(?:are\s+)?(?:fixed|rigidly\s+fixed|clamped|restrained|held)|between\s+(?:two\s+)?rigid\s+(?:walls|supports)|fixed\s+at\s+(?:its\s+)?ends|rigid\s+supports?\s+at\s+both/.test(low)) {
     p.supports = [{ at: 'left', type: 'fixed' }, { at: 'right', type: 'fixed' }];
-  } else if (/fixed\s+at\s+(?:the\s+|its\s+)?(?:right|bottom|lower)|(?:right|bottom|lower)\s+end\s+(?:is\s+)?fixed/.test(low)) {
+  } else if (/fixed\s+at\s+(?:the\s+|its\s+)?(?:right|bottom|lower)|(?:right|bottom|lower)\s+end\s+(?:is\s+)?fixed/.test(low) || END_FIXED('right').test(low)) {
     p.supports = [{ at: 'right', type: 'fixed' }];
-  } else if (/fixed\s+at\s+(?:the\s+|its\s+)?(?:left|top|upper|one|end\s+a|a\b)|(?:left|top|upper|one)\s+end\s+(?:is\s+)?(?:fixed|rigidly\s+fixed|clamped)|fixed\s+(?:end|support)|(?:hangs|hanging|suspended)\s+(?:vertically\s+)?from|rigidly\s+fixed|fixed\s+to\s+(?:a\s+)?(?:wall|support|ceiling)|built[- ]in|cantilever/.test(low)) {
+  } else if (/fixed\s+at\s+(?:the\s+|its\s+)?(?:left|top|upper|one|end\s+a|a\b)|(?:left|top|upper|one)\s+end\s+(?:is\s+)?(?:fixed|rigidly\s+fixed|clamped)|fixed\s+(?:end|support)|(?:hangs|hanging|suspended)\s+(?:vertically\s+)?from|rigidly\s+fixed|fixed\s+to\s+(?:a\s+)?(?:rigid\s+)?(?:wall|support|ceiling)|built[- ]in|cantilever/.test(low) || END_FIXED('left').test(low)) {
     p.supports = [{ at: 'left', type: 'fixed' }];
     if (/one\s+end/.test(low)) c.notes.push('“Fixed at one end” taken as the left end (x = 0).');
   }
@@ -613,22 +632,34 @@ function parseAxial(c: Ctx): AxialProblem {
   const pc: PosCtx = { L: Ltot, freeAtLeft: p.supports.length === 1 && p.supports[0].at === 'right', points, junctions: known ? xs.slice(1, -1) : [] };
 
   // loads
-  ofDim(c, 'force').forEach((i) => {
+  const forces = ofDim(c, 'force').filter((i) => !/reaction|capacity|limit|allowable/.test(around(c, i, ['force']).before.slice(-25)));
+  forces.forEach((i) => {
     const { before, after } = around(c, i, ['force']);
-    if (/reaction|capacity|limit|allowable/.test(before.slice(-25))) return;
     let poss = readPositions(c, after, pc);
     if (!poss.length) poss = readPositions(c, before, pc);
     const fixedLeftOnly = p.supports.length === 1 && p.supports[0].at === 'left';
     const fixedRightOnly = p.supports.length === 1 && p.supports[0].at === 'right';
     const dirIn = (t: string): 1 | -1 | 0 => {
-      if (/to\s+the\s+right|rightward|\+\s*x|positive\s+x|away\s+from\s+the\s+(?:fixed|wall|support)/.test(t)) return 1;
-      if (/to\s+the\s+left|leftward|-\s*x\s+direction|negative\s+x|towards?\s+the\s+(?:fixed|wall|support)/.test(t)) return -1;
+      if (AXIAL_RIGHT.test(t)) return 1;
+      if (AXIAL_LEFT.test(t)) return -1;
       if (/tensile|tension|pull|stretch/.test(t)) return fixedRightOnly ? -1 : fixedLeftOnly ? 1 : 0;
       if (/compressive|compression|push|thrust/.test(t)) return fixedRightOnly ? 1 : fixedLeftOnly ? -1 : 0;
       return 0;
     };
     // the words nearest the load decide: its own clause first, then the words before it
-    const dir: 1 | -1 | 0 = tk(c, i).q!.si < 0 ? -1 : dirIn(after) || dirIn(before);
+    let dir: 1 | -1 | 0 = tk(c, i).q!.si < 0 ? -1 : dirIn(after) || dirIn(before);
+    if (forces.length === 1) {
+      for (const t of loadSentences(low)) {
+        if (!poss.length) {
+          poss = readPositions(c, t, pc);
+          if (poss.length) c.notes.push(`Load position read from: “${t.trim()}”.`);
+        }
+        if (dir === 0) {
+          dir = dirIn(t);
+          if (dir) c.notes.push(`Load direction read from: “${t.trim()}”.`);
+        }
+      }
+    }
     const P = qvOf(c, i);
     if (!poss.length) p.loads.push({ x: null, P, dir });
     else poss.forEach((x) => p.loads.push({ x, P: { ...P }, dir }));
@@ -842,6 +873,13 @@ function parseTruss(c: Ctx): TrussProblem {
 
 /* ---------------------------------------------------------------- entry */
 
+/** "using the penalty method / approach" → penalty; "elimination approach" → elimination */
+export function readBcMethod(low: string): 'penalty' | 'elimination' | null {
+  if (/\bpenalty\b/.test(low)) return 'penalty';
+  if (/\belimination\b/.test(low)) return 'elimination';
+  return null;
+}
+
 export const LOCAL_ENGINE_LABEL = 'Local rule-based parser (no AI model connected)';
 
 export function interpretLocal(text: string): Interpretation {
@@ -851,5 +889,10 @@ export function interpretLocal(text: string): Interpretation {
   if (!cl.kind) return { engine: 'local', kind: null, unsupported: cl.unsupported, evidence: cl.evidence, notes: cl.ambiguous ? ['The description matches more than one module equally. Name the structure (beam, bar or truss).'] : [], problem: null };
   const c = tokenize(t);
   const problem = cl.kind === 'beam' ? parseBeam(c) : cl.kind === 'axial' ? parseAxial(c) : parseTruss(c);
+  const bc = readBcMethod(c.low);
+  if (bc) {
+    problem.bcMethod = bc;
+    c.notes.push(bc === 'penalty' ? 'Boundary conditions applied by the penalty method: C = 10⁴ × max|Kij| added at each restrained DOF.' : 'Boundary conditions applied by elimination.');
+  }
   return { engine: 'local', kind: cl.kind, unsupported: null, evidence: cl.evidence, notes: [...new Set(c.notes)], problem };
 }

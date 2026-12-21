@@ -6,59 +6,74 @@
 // bundled at build time; app.service.handle() returns the same JSON bodies and
 // error messages as the HTTP API (checked by fem_studio/tests/test_service.py).
 
+// Python runs in a Web Worker so that loading it (tens of seconds on a slow
+// machine) and solving never freeze the page. If workers are unavailable the
+// same code runs on the main thread.
+
 import type { ModuleKind } from './types';
 
-const PYODIDE_VERSION = '0.28.3';
-const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
+type Reply = { id: number; ok: true; result?: string } | { id: number; ok: false; error: string };
 
-// Every module of the backend except the FastAPI server itself.
-const SOURCES = import.meta.glob(['../../../fem_studio/app/**/*.py', '!../../../fem_studio/app/main.py', '!../../../fem_studio/app/interpret.py'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+let worker: Worker | null = null;
+let ready: Promise<void> | null = null;
+let seq = 0;
+const pending = new Map<number, { resolve: (r: string | undefined) => void; reject: (e: Error) => void }>();
+let fallback: Promise<(kind: string, payload: string) => string> | null = null;
 
-interface PyProxy {
-  (kind: string, payload: string): string;
-}
-interface Pyodide {
-  loadPackage(names: string[]): Promise<void>;
-  runPython(code: string): unknown;
-  pyimport(name: string): { handle: PyProxy };
-  FS: { mkdirTree(path: string): void; writeFile(path: string, data: string): void };
-}
-
-let engine: Promise<PyProxy> | null = null;
-
-async function boot(): Promise<PyProxy> {
-  const mod = (await import(/* @vite-ignore */ `${INDEX_URL}pyodide.mjs`)) as {
-    loadPyodide(opts: { indexURL: string }): Promise<Pyodide>;
-  };
-  const py = await mod.loadPyodide({ indexURL: INDEX_URL });
-  await py.loadPackage(['numpy', 'pydantic']);
-  const root = '/home/pyodide/fem';
-  for (const [path, code] of Object.entries(SOURCES)) {
-    const rel = path.slice(path.indexOf('fem_studio/') + 'fem_studio/'.length); // app/solvers/beam.py
-    const dir = `${root}/${rel.slice(0, rel.lastIndexOf('/'))}`;
-    py.FS.mkdirTree(dir);
-    py.FS.writeFile(`${root}/${rel}`, code);
+function call(msg: { type: 'boot' } | { type: 'solve'; kind: string; payload: string }): Promise<string | undefined> {
+  if (!worker) {
+    worker = new Worker(new URL('./pyodide.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<Reply>) => {
+      const p = pending.get(e.data.id);
+      if (!p) return;
+      pending.delete(e.data.id);
+      if (e.data.ok) p.resolve(e.data.result);
+      else p.reject(new Error(e.data.error));
+    };
+    worker.onerror = (e) => {
+      const err = new Error(e.message || 'solver worker failed');
+      for (const p of pending.values()) p.reject(err);
+      pending.clear();
+      worker?.terminate();
+      worker = null;
+    };
   }
-  py.runPython(`import sys\nsys.path.insert(0, ${JSON.stringify(root)})`);
-  return py.pyimport('app.service').handle;
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    worker!.postMessage({ id, ...msg });
+  });
+}
+
+function mainThread() {
+  if (!fallback) fallback = import('./pyodide.core').then((m) => m.boot()).catch((e: unknown) => { fallback = null; throw e; });
+  return fallback;
 }
 
 /** Start (once) downloading and initialising Python; resolves when the solver is ready. */
-export function loadEngine(): Promise<PyProxy> {
-  if (!engine) {
-    engine = boot().catch((e: unknown) => {
-      engine = null; // allow a retry on the next call
-      throw e;
-    });
+export function loadEngine(): Promise<void> {
+  if (!ready) {
+    const viaWorker = typeof Worker !== 'undefined'
+      ? call({ type: 'boot' }).then(() => undefined)
+      : Promise.reject(new Error('no workers'));
+    ready = viaWorker
+      .catch(async () => {
+        worker?.terminate();
+        worker = null;
+        await mainThread();
+      })
+      .catch((e: unknown) => {
+        ready = null; // allow a retry on the next call
+        throw e;
+      });
   }
-  return engine;
+  return ready;
 }
 
 export async function solveInBrowser(kind: ModuleKind, payload: unknown): Promise<{ status: number; body: unknown }> {
-  const handle = await loadEngine();
-  return JSON.parse(handle(kind, JSON.stringify(payload))) as { status: number; body: unknown };
+  await loadEngine();
+  const text = fallback
+    ? (await fallback)(kind, JSON.stringify(payload))
+    : await call({ type: 'solve', kind, payload: JSON.stringify(payload) });
+  return JSON.parse(text as string) as { status: number; body: unknown };
 }

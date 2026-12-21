@@ -23,7 +23,7 @@ from numpy.polynomial import Polynomial as Poly
 
 from ..core.fem import (assemble, assemble_vector, equilibrium_entry, merge_points, node_at,
                         solve_system, to_json)
-from ..core.report import STEP_TITLES, StepLog, bc_method_text, fmt, matrix_block, table
+from ..core.report import STEP_TITLES, StepLog, bc_method_text, fmt, matrix_block, penalty_reactions, penalty_text, solve_step, table
 from ..errors import FEMError
 from ..schemas import BeamRequest
 from ..units import Converter
@@ -467,13 +467,9 @@ def _beam_steps(steps, cv, secs, xs, elems, pls, pms, dls, K, K_springs, F, F_no
     steps.add(STEP_TITLES[3], text=txt, matrices=mats)
     bc = [f"{labels[d]} = {fmt(_presc(d, sup_by_node, cv))}" for d in sol.fixed]
     steps.add(STEP_TITLES[4], text=(bc_method_text(sol.method, sol.penalty_C) if sol.method != "none"
-                                    else ["Supported by springs only; no DOF is prescribed."]) + bc)
-    if sol.reduced_K.size:
-        steps.add(STEP_TITLES[5], text=["Reduced system to solve:"], matrices=[
-            matrix_block("K_reduced", sol.reduced_K, sol.reduced_labels, sol.reduced_labels),
-            matrix_block("F_reduced", sol.reduced_F, sol.reduced_labels, vector=True)])
-    else:
-        steps.add(STEP_TITLES[5], text=["Every DOF is prescribed; there is nothing to solve."])
+                                    else ["Supported by springs only; no DOF is prescribed."]) + bc
+              + penalty_text(sol, "N/m, N·m/rad", "N, N·m", "m, rad"))
+    steps.add(STEP_TITLES[5], **solve_step(sol, "", ""))
     steps.add(STEP_TITLES[6], tables=[table(
         "Nodal displacements", ["Node", "x (m)", "v (m)", f"v ({cv.u_disp})", "θ (rad)"],
         [[i + 1, fmt(xs[i]), fmt(sol.u[2 * i]), fmt(cv.o_disp(sol.u[2 * i])), fmt(sol.u[2 * i + 1])] for i in range(nn)])])
@@ -501,7 +497,7 @@ def _beam_steps(steps, cv, secs, xs, elems, pls, pms, dls, K, K_springs, F, F_no
     for r in reactions:
         eqs.append(f"Node {r['node']} ({r['support']}): {r['component']} = {fmt(r['value'])} {r['unit']}")
     steps.add(STEP_TITLES[8], text=["{R} = [K]{u} − {F} at restrained DOFs; spring reaction = −k × displacement."],
-              equations=eqs)
+              equations=penalty_reactions(sol, "N or N·m", "m or rad") + eqs)
     steps.add(STEP_TITLES[9], equations=[
         f"ΣFy: applied {fmt(eq_f['applied'])} + reactions {fmt(eq_f['reactions'])} = {fmt(eq_f['residual'])} {cv.u_force}",
         f"ΣM about x = 0: applied {fmt(eq_m['applied'])} + reactions {fmt(eq_m['reactions'])} = {fmt(eq_m['residual'])} {cv.u_moment}",

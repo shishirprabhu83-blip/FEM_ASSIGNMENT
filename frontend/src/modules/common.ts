@@ -1,6 +1,12 @@
 import { parseNum, fmt } from '../lib/format';
 import type { ColSpec, Errors, Model, Row, ScalarSpec, TableSpec } from './types';
 
+/** Solver options: the boundary-condition method, and the penalty factor when the model sets one (scalars.penaltyFactor). */
+export function solveOptions(m: Model): { bc_method: Model['bcMethod']; penalty_factor?: number } {
+  const f = Number(m.scalars.penaltyFactor);
+  return m.bcMethod === 'penalty' && Number.isFinite(f) && f > 1 ? { bc_method: m.bcMethod, penalty_factor: f } : { bc_method: m.bcMethod };
+}
+
 export const opt = (...values: string[]) => values.map((v) => ({ value: v, label: v }));
 
 export const cellKey = (table: string, row: number, col: string) => `${table}.${row}.${col}`;

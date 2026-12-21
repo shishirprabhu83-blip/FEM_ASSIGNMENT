@@ -117,6 +117,50 @@ STEP_TITLES = [
 ]
 
 
+def penalty_text(sol, unit_k: str = "N/m", unit_f: str = "N", unit_u: str = "m") -> List[str]:
+    """Penalty working as written by hand: C, then the terms added to K and F at each restrained DOF."""
+    if sol.method != "penalty" or sol.penalty_C is None:
+        return []
+    C = sol.penalty_C
+    lab = sol.reduced_labels
+    out = [f"C = {fmt(sol.penalty_factor)} × max|K_ij| = {fmt(sol.penalty_factor)} × {fmt(sol.k_max)} = {fmt(C)} {unit_k}"]
+    for i in sol.fixed:
+        a = sol.prescribed.get(i, 0.0)
+        k0 = sol.reduced_K[i, i] - C
+        f0 = sol.reduced_F[i] - C * a
+        n = i + 1
+        out.append(f"Add C to K{n}{n} ({lab[i]} restrained, {lab[i]} = {fmt(a)} {unit_u}): "
+                   f"K{n}{n} = {fmt(k0)} + {fmt(C)} = {fmt(sol.reduced_K[i, i])} {unit_k}")
+        out.append(f"  F{n} + C·a{n} = {fmt(f0)} + {fmt(C)} × {fmt(a)} = {fmt(sol.reduced_F[i])} {unit_f}")
+    return out
+
+
+def penalty_reactions(sol, unit_f: str = "N", unit_u: str = "m") -> List[str]:
+    """R_i = −C (u_i − a_i) at each restrained DOF."""
+    if sol.method != "penalty" or sol.penalty_C is None:
+        return []
+    C = sol.penalty_C
+    out = []
+    for i in sol.fixed:
+        a = sol.prescribed.get(i, 0.0)
+        out.append(f"R({sol.reduced_labels[i]}) = −C ({sol.reduced_labels[i]} − a) = −{fmt(C)} × ({fmt(sol.u[i], 7)} − {fmt(a)}) "
+                   f"= {fmt(-C * (sol.u[i] - a))} {unit_f}")
+    return out
+
+
+def solve_step(sol, unit_k: str = "N/m", unit_f: str = "N") -> dict:
+    """Arguments for STEP_TITLES[5]: the reduced (elimination) or modified (penalty) system."""
+    if not sol.reduced_K.size:
+        return dict(text=["Every DOF is prescribed; there is nothing to solve."])
+    if sol.method == "penalty":
+        return dict(text=["Modified system [K + C]{u} = {F + C·a} (the full system, C added at the restrained DOFs):"], matrices=[
+            matrix_block("K_modified", sol.reduced_K, sol.reduced_labels, sol.reduced_labels, unit_k),
+            matrix_block("F_modified", sol.reduced_F, sol.reduced_labels, unit=unit_f, vector=True)])
+    return dict(text=["Reduced system to solve:"], matrices=[
+        matrix_block("K_reduced", sol.reduced_K, sol.reduced_labels, sol.reduced_labels, unit_k),
+        matrix_block("F_reduced", sol.reduced_F, sol.reduced_labels, unit=unit_f, vector=True)])
+
+
 def bc_method_text(method: str, C: Optional[float]) -> List[str]:
     if method == "elimination":
         return [

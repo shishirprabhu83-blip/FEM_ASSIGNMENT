@@ -18,7 +18,7 @@ from typing import Dict, List
 import numpy as np
 
 from ..core.fem import assemble, assemble_vector, equilibrium_entry, solve_system, to_json
-from ..core.report import STEP_TITLES, StepLog, bc_method_text, fmt, matrix_block, table
+from ..core.report import STEP_TITLES, StepLog, bc_method_text, fmt, matrix_block, penalty_reactions, penalty_text, solve_step, table
 from ..errors import FEMError
 from ..schemas import TrussRequest
 from ..units import AREA, AREA_LABEL, Converter
@@ -368,13 +368,8 @@ def _truss_steps(steps, cv, ids, coords, mems, res, K, F, F_node, F_T, T, Ks, Fs
         mats = [matrix_block("K_transformed", Ks, lab_solve, lab_solve, "N/m"),
                 matrix_block("F_transformed", Fs, lab_solve, unit="N", vector=True)]
     txt += [f"{lab_solve[d]} = {fmt(_presc(d, sup_by_node, cv))} m" for d in sol.fixed]
-    steps.add(STEP_TITLES[4], text=txt, matrices=mats)
-    if sol.reduced_K.size:
-        steps.add(STEP_TITLES[5], text=["Reduced system to solve:"], matrices=[
-            matrix_block("K_reduced", sol.reduced_K, sol.reduced_labels, sol.reduced_labels, "N/m"),
-            matrix_block("F_reduced", sol.reduced_F, sol.reduced_labels, unit="N", vector=True)])
-    else:
-        steps.add(STEP_TITLES[5], text=["Every DOF is prescribed; there is nothing to solve."])
+    steps.add(STEP_TITLES[4], text=txt + penalty_text(sol), matrices=mats)
+    steps.add(STEP_TITLES[5], **solve_step(sol))
     steps.add(STEP_TITLES[6], text=["Global displacements {u} = [T]ᵀ{u'}." if incl else ""], tables=[table(
         "Nodal displacements", ["Node", "ux (m)", "uy (m)", f"ux ({cv.u_disp})", f"uy ({cv.u_disp})"],
         [[ids[i], fmt(u[2 * i]), fmt(u[2 * i + 1]), fmt(cv.o_disp(u[2 * i])), fmt(cv.o_disp(u[2 * i + 1]))] for i in range(nn)])])
@@ -397,7 +392,7 @@ def _truss_steps(steps, cv, ids, coords, mems, res, K, F, F_node, F_T, T, Ks, Fs
             line += f", normal reaction Rn = {fmt(r['Rn'])} {r['unit']}"
         eqs_r.append(line)
     steps.add(STEP_TITLES[8], text=["{R} = [K]{u} − {F} at restrained DOFs (rotated back to x, y for inclined rollers)."],
-              equations=eqs_r)
+              equations=penalty_reactions(sol) + eqs_r)
     steps.add(STEP_TITLES[9], equations=[
         f"{e['equation']}: applied {fmt(e['applied'])} + reactions {fmt(e['reactions'])} = {fmt(e['residual'])}"
         for e in eqs] + ["Relative residuals: " + ", ".join(f"{e['relative_residual']:.3e}" for e in eqs)])

@@ -1,6 +1,6 @@
 import { fmt } from '../lib/format';
 import { DEFAULT_UNITS, dimLabel, requestUnits, smallToLength, type Units } from '../lib/units';
-import { cellKey, directIssue, dimsAlong, loadLabel, mergePositions, nearestIndex, num, opt, validateCells } from './common';
+import { cellKey, directIssue, dimsAlong, loadLabel, mergePositions, nearestIndex, num, opt, solveOptions, validateCells } from './common';
 import type { Errors, Example, Model, ModuleDef, Row, SceneModel, TableSpec } from './types';
 
 const SETTLE = ['fixed', 'pinned', 'roller', 'settlement'];
@@ -120,7 +120,7 @@ function validate(m: Model): Errors {
 function buildRequest(m: Model) {
   return {
     ...requestUnits(m.units),
-    options: { bc_method: m.bcMethod },
+    options: solveOptions(m),
     length: num(m.scalars, 'length'),
     sections: (m.tables.sections ?? []).map((r) => ({
       x_start: num(r, 'x_start') ?? 0,

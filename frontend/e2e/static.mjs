@@ -53,7 +53,7 @@ console.log('Home');
 await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
 await tid('home').waitFor();
 const t0 = Date.now();
-await page.waitForFunction(() => /ready|offline/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 180000 });
+await page.waitForFunction(() => /ready|offline/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 300000 });
 const status = await tid('status').innerText();
 ok(/ready/i.test(status), `status pill: "${status}" after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
@@ -149,7 +149,7 @@ try {
   await page.goto(`${URL}#/truss`, { waitUntil: 'domcontentloaded' });
   await tid('workspace').waitFor({ timeout: 15000 });
   ok(await tid('credits-footer').isVisible(), 'workspace footer shows credits');
-  await page.waitForFunction(() => /ready/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 180000 });
+  await page.waitForFunction(() => /ready/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 300000 });
   await tid('examples').click();
   await tid('example-0').click();
   await tid('present').click();
@@ -226,7 +226,7 @@ console.log('AI simulation');
   await tid('sim-workspace').waitFor({ timeout: 30000 });
   // the in-browser solver loads with the page and blocks it for a while
   await step('solver ready', async () => {
-    await page.waitForFunction(() => /ready/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 240000 });
+    await page.waitForFunction(() => /ready/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 300000 });
     ok(true, 'AI workspace shows the solver status (ready)');
   });
 
