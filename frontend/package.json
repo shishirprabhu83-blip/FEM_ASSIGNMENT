@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "e2e:static": "node e2e/static.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",

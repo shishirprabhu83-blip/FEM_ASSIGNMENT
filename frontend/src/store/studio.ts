@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { OfflineError, SolveError, solve as apiSolve } from '../api/client';
+import { OFFLINE_FIX, OfflineError, SolveError, solve as apiSolve } from '../api/client';
 import type { ApiError, ModuleKind, SolveResponse } from '../api/types';
 import { MODULES } from '../modules';
 import { cloneModel } from '../modules/common';
@@ -234,7 +234,7 @@ export const useStudio = create<Studio>((set, get) => {
             online: false,
             modules: {
               ...get().modules,
-              [k]: { ...cur, status: 'error', apiError: { error: 'Backend offline: the solver could not be reached.', fix: 'Start it with:  cd fem_studio && .venv\\Scripts\\python -m uvicorn app.main:app --port 8000', code: 'offline' } },
+              [k]: { ...cur, status: 'error', apiError: { error: 'Backend offline: the solver could not be reached.', fix: OFFLINE_FIX, code: 'offline' } },
             },
           });
         } else {

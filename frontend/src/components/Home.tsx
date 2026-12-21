@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef, type JSX } from 'react';
+import { OFFLINE_FIX, SOLVER_MODE } from '../api/client';
 import type { ModuleKind } from '../api/types';
 import { prefersReducedMotion } from '../lib/anim';
 import { MODULES, MODULE_ORDER } from '../modules';
@@ -157,9 +158,9 @@ export function Home({ onOpen }: { onOpen: (k: ModuleKind, rect: DOMRect) => voi
         </div>
         {online === false && (
           <div className="mt-8 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm" role="alert">
-            <div className="font-semibold text-danger">The solver backend is offline.</div>
-            <div className="mt-1 text-ink-300">You can still build models. To solve, start it in another terminal:</div>
-            <code className="num mt-2 block text-xs text-ink-100">cd fem_studio &amp;&amp; .venv\Scripts\python -m uvicorn app.main:app --port 8000</code>
+            <div className="font-semibold text-danger">{SOLVER_MODE === 'browser' ? 'The solver could not be loaded.' : 'The solver backend is offline.'}</div>
+            <div className="mt-1 text-ink-300">You can still build models. {SOLVER_MODE === 'browser' ? OFFLINE_FIX : 'To solve, start it in another terminal:'}</div>
+            {SOLVER_MODE === 'server' && <code className="num mt-2 block text-xs text-ink-100">cd fem_studio &amp;&amp; .venv\Scripts\python -m uvicorn app.main:app --port 8000</code>}
           </div>
         )}
       </main>

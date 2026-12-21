@@ -10,8 +10,11 @@ const proxy = {
 };
 
 export default defineConfig({
+  // GitHub Pages serves the site from /<repo-name>/; the deploy workflow sets BASE_PATH.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, proxy },
+  // the in-browser solver build (VITE_SOLVER=browser) bundles ../fem_studio/app/*.py
+  server: { port: 5173, proxy, fs: { allow: ['..'] } },
   preview: { port: 4173, proxy },
   build: {
     chunkSizeWarningLimit: 6000,
