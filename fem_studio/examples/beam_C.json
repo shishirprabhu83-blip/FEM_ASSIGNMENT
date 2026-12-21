@@ -1,0 +1,7 @@
+{
+  "units": {"force": "kN"},
+  "length": 4,
+  "sections": [{"EI": 800}],
+  "udls": [{"x_start": 0, "x_end": 4, "w": -12}],
+  "supports": [{"x": 0, "type": "pinned"}, {"x": 4, "type": "roller"}]
+}

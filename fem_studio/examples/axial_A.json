@@ -1,0 +1,6 @@
+{
+  "units": {"length": "mm", "force": "kN", "modulus": "GPa", "area": "mm2"},
+  "segments": [{"length": 500, "E": 200, "A": 400}, {"length": 500, "E": 200, "A": 200}],
+  "point_loads": [{"x": 1000, "P": 20}],
+  "supports": [{"x": 0, "type": "fixed"}]
+}

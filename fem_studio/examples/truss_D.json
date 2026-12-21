@@ -1,0 +1,7 @@
+{
+  "units": {"force": "kN", "modulus": "GPa", "area": "mm2"},
+  "nodes": [{"id": 1, "x": 0, "y": 0}, {"id": 2, "x": 0, "y": 3}, {"id": 3, "x": 4, "y": 0}],
+  "members": [{"start": 1, "end": 3, "E": 200, "A": 500}, {"start": 2, "end": 3, "E": 200, "A": 500}],
+  "loads": [{"node": 3, "Fy": -30}],
+  "supports": [{"node": 1, "type": "pin"}, {"node": 2, "type": "pin"}]
+}

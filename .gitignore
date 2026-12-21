@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+dist/
+*.log
+
+# Playwright screenshots
+frontend/e2e/shots/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
