@@ -50,6 +50,19 @@ python3 -m venv .venv
 
 Interactive API docs: http://127.0.0.1:8000/docs
 
+### Optional: AI interpreter for the AI simulation workspace
+
+`POST /interpret {"text": "..."}` reads a plain-English problem into the structured problem JSON used by the frontend. It calls the Claude model `claude-opus-5-5` with a fixed JSON schema (structured outputs). It only reads the problem: it never computes results, and the frontend validates its answer again. It is off unless the server has a credential:
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-ai.txt
+ant auth login   # or set ANTHROPIC_API_KEY
+$env:FEM_STUDIO_AI = "1"   # needed only when using `ant auth login` instead of ANTHROPIC_API_KEY
+.venv\Scripts\python -m uvicorn app.main:app --port 8000
+```
+
+`GET /interpret/status` reports whether it is configured. The key stays on the server and is never sent to the browser. Server-side refusal fallbacks are enabled (`fallbacks="default"`). Without a credential the workspace uses its local rule-based parser, and the published GitHub Pages site always does.
+
 ```bash
 curl -X POST http://127.0.0.1:8000/solve/truss -H "Content-Type: application/json" --data @examples/truss_D.json
 ```

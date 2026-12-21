@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, Request
+from pydantic import BaseModel
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import __version__
 from .errors import FEMError
+from . import interpret as ai
 from .schemas import AxialRequest, BeamRequest, SolveResponse, TrussRequest
 from .service import invalid_input, run
 from .solvers import axial, beam, truss
@@ -49,3 +51,22 @@ def solve_beam(req: BeamRequest):
 @app.post("/solve/truss", response_model=SolveResponse)
 def solve_truss(req: TrussRequest):
     return run(truss.solve, req)
+
+
+class InterpretRequest(BaseModel):
+    text: str
+
+
+@app.get("/interpret/status")
+def interpret_status():
+    """Whether an AI model is configured for reading problem text (the key never leaves the server)."""
+    return {"ai": ai.configured(), "model": ai.MODEL if ai.configured() else None}
+
+
+@app.post("/interpret")
+def interpret(req: InterpretRequest):
+    """Plain-English problem -> structured problem JSON (validated again by the client). Computes nothing."""
+    try:
+        return ai.interpret(req.text)
+    except ai.InterpretError as e:
+        return JSONResponse(status_code=e.status, content=e.body)

@@ -116,12 +116,12 @@ export function matrixTex(M: StepMatrix): string {
   return `${texName(M.name, vector)} = ${sc}\\begin{${env}}${body}\\end{${env}}${labels}${unit}`;
 }
 
-function Tex({ tex, small }: { tex: string; small?: boolean }) {
+export function Tex({ tex, small }: { tex: string; small?: boolean }) {
   const html = useMemo(() => katex.renderToString(tex, { displayMode: true, throwOnError: false, strict: false }), [tex]);
   return <div className={`overflow-x-auto ${small ? 'text-[0.78em]' : ''}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function StepCard({ step, formulas }: { step: Step; formulas: string[] }) {
+export function StepCard({ step, formulas }: { step: Step; formulas: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [allMats, setAllMats] = useState(false);
   useEffect(() => {

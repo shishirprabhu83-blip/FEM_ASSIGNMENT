@@ -191,6 +191,129 @@ try {
   ok(false, `redesign checks aborted: ${String(e).split('\n')[0]}`);
 }
 
+console.log('AI simulation');
+{
+  const step = async (name, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      ok(false, `${name} aborted: ${String(e).split('\n')[0]}`);
+    }
+  };
+  const interpret = async (text) => {
+    await tid('problem-input').fill(text);
+    await tid('solve-problem').click();
+    await tid('detection').waitFor({ timeout: 10000 });
+  };
+  const runSolver = async () => {
+    await tid('run-solver').click();
+    await tid('final-answers').waitFor({ timeout: 180000 });
+    await page.waitForTimeout(300);
+  };
+  const answers = async () => tid('final-answers').innerText();
+
+  await step('start button', async () => {
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await tid('home').waitFor();
+    const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 10000 }), tid('start-simulation').click()]);
+    await pop.getByTestId('sim-workspace').waitFor({ timeout: 30000 });
+    ok(pop.url().includes('#/sim'), 'START SIMULATION opens the AI workspace in a new tab');
+    ok(/no AI model connected/i.test(await pop.getByTestId('engine-badge').innerText()), 'local parser clearly labelled (no AI model claimed)');
+    await pop.close();
+  });
+
+  await page.goto(`${URL}#/sim`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await tid('sim-workspace').waitFor({ timeout: 30000 });
+
+  await step('TEST 1', async () => {
+    await interpret('A steel simply supported beam with a span of 5 metres carries a uniformly distributed load of 12 kN/m. Calculate the reactions, maximum bending moment and maximum deflection. E = 200 GPa and I = 8 × 10^6 mm4.');
+    ok((await tid('detected-kind').innerText()) === 'BEAM', 'TEST 1: detected BEAM');
+    ok((await tid('missing-info').count()) === 0, 'TEST 1: all parameters extracted');
+    ok((await tid('input-I').inputValue()).includes('8 × 10^6 mm4'), 'TEST 1: original units kept for display');
+    await runSolver();
+    const a = await answers();
+    ok(/37\.5\s*kN/.test(a) && /61\.03\d*\s*mm/.test(a) && /30\s*kN/.test(a), 'TEST 1: solver answers M = 37.5 kN·m, δ = 61.04 mm, R = 30 kN');
+    ok(/satisfied/.test(await tid('equilibrium-verdict').innerText()), 'equilibrium verified');
+    ok((await page.locator('[data-testid="stages"] [data-state="done"]').count()) >= 24, '12 workflow stages completed (both lists)');
+    for (const L of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']) if (!(await tid(`sol-${L}`).count())) ok(false, `solution section ${L} missing`);
+    ok(true, 'solution sections A–M present');
+    await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'sim-beam.png') }).catch(() => {});
+  });
+
+  await step('TEST 8', async () => {
+    await tid('ask-input').fill('What happens if the load increases by 20%?');
+    await tid('ask-send').click();
+    await page.waitForFunction(() => /× 1\.2/.test(document.querySelector('[data-testid="scenario-result"]')?.textContent ?? ''), null, { timeout: 120000 });
+    ok(true, 'TEST 8: what-if reran the solver (results × 1.2)');
+    await tid('ask-input').fill('Verify the equilibrium equations.');
+    await tid('ask-send').click();
+    await page.waitForTimeout(300);
+    ok(/satisfied/.test(await tid('assistant-answer').last().innerText()), 'TEST 8: equilibrium answered from the solver checks');
+    await tid('tab-compare').click();
+    ok(/Loads × 1\.2/.test(await tid('compare').innerText()), 'scenarios compared side by side');
+    await tid('tab-solution').click();
+  });
+
+  await step('TEST 9', async () => {
+    await tid('export-btn').click();
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), tid('export-pdf').click()]);
+    ok(/\.pdf$/.test(dl.suggestedFilename()), `TEST 9: PDF report downloaded (${dl.suggestedFilename()})`);
+    await tid('export-btn').click();
+    const [csv] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), tid('export-csv').click()]);
+    ok(/\.csv$/.test(csv.suggestedFilename()), 'result tables exported as CSV');
+    await tid('save-project').click();
+    await tid('projects-btn').click();
+    ok((await tid('project-item').count()) >= 1, 'project saved and listed');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('TEST 4', async () => {
+    await interpret('Calculate the deflection of a steel simply supported beam with a 5 m span and a UDL of 10 kN/m.');
+    ok(/second moment of area \(I\) is required/.test(await tid('missing-info').innerText()), 'TEST 4: asks for I (not invented)');
+    ok(await tid('model-waiting').isVisible(), 'TEST 4: no model until the values are given');
+    await tid('input-I').fill('8e6 mm4');
+    await tid('input-I').press('Enter');
+    await tid('approve-E').click();
+    await runSolver();
+    ok(/50\.86\d*\s*mm/.test(await answers()), 'TEST 4: solved after I given and E approved (δ = 50.86 mm)');
+  });
+
+  await step('TEST 5/7', async () => {
+    await interpret('A simply supported beam of span 6000 mm carries a point load of 30000 N at midspan. E = 200000 MPa and I = 4000 cm⁴. Find the reactions, the maximum bending moment and the maximum deflection.');
+    await runSolver();
+    ok(/45\s*kN/.test(await answers()), 'TEST 5: mixed units converted (M = 45 kN·m)');
+    await tid('input-pl.0.P').fill('45 kN');
+    await tid('input-pl.0.P').press('Enter');
+    await page.waitForTimeout(300);
+    await runSolver();
+    ok(/67\.5\s*kN/.test(await answers()), 'TEST 7: edited load re-solved (M = 67.5 kN·m)');
+  });
+
+  await step('TEST 2', async () => {
+    await interpret('A stepped steel bar fixed at the left end A has three segments: AB 0.5 m long with area 800 mm², BC 0.5 m long with area 600 mm² and CD 0.4 m long with area 400 mm². A load of 60 kN acts to the right at B, 20 kN acts to the left at C and 30 kN acts to the right at D. E = 200 GPa. Find the displacements, stresses and reactions.');
+    ok((await tid('detected-kind').innerText()) === 'AXIAL BAR', 'TEST 2: detected AXIAL BAR');
+    await runSolver();
+    ok(/87\.5\s*MPa/.test(await answers()) && /-70\s*kN/.test(await answers()), 'TEST 2: σ_AB = 87.5 MPa, R = −70 kN');
+  });
+
+  await step('TEST 3', async () => {
+    await interpret('A triangular pin-jointed truss has a base of 4 m and a height of 3 m. It is pinned at the left support and has a roller at the right support. A vertical load of 20 kN acts downward at the apex. All members have A = 500 mm² and E = 200 GPa. Find the member forces and the reactions.');
+    ok((await tid('detected-kind').innerText()) === 'TRUSS', 'TEST 3: detected TRUSS');
+    ok(/1 \(0, 0\); 2 \(4, 0\); 3 \(2, 3\)/.test(await tid('input-nodes').inputValue()), 'TEST 3: nodes generated');
+    await runSolver();
+    const a = await answers();
+    ok(/6\.666\d*\s*kN/.test(a) && /-12\.01\d*\s*kN/.test(a), 'TEST 3: chord 6.667 kN tension, rafters 12.02 kN compression');
+    await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'sim-truss.png') }).catch(() => {});
+  });
+
+  await step('TEST 6', async () => {
+    await tid('problem-input').fill('Find the first natural frequency of a portal frame with columns 4 m high.');
+    await tid('solve-problem').click();
+    await tid('unsupported').waitFor({ timeout: 5000 });
+    ok(/not supported/i.test(await tid('unsupported').innerText()), 'TEST 6: unsupported problem explained');
+  });
+}
+
 console.log('Errors');
 await page.goto(`${URL}#/axial`, { waitUntil: 'domcontentloaded', timeout: 90000 });
 await tid('workspace').waitFor({ timeout: 15000 });

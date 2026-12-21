@@ -12,7 +12,7 @@ const PYODIDE_VERSION = '0.28.3';
 const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
 // Every module of the backend except the FastAPI server itself.
-const SOURCES = import.meta.glob(['../../../fem_studio/app/**/*.py', '!../../../fem_studio/app/main.py'], {
+const SOURCES = import.meta.glob(['../../../fem_studio/app/**/*.py', '!../../../fem_studio/app/main.py', '!../../../fem_studio/app/interpret.py'], {
   query: '?raw',
   import: 'default',
   eager: true,

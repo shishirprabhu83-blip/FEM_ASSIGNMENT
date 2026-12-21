@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { openSimulation } from '../sim/open';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { OFFLINE_FIX, SOLVER_MODE } from '../api/client';
 import type { ModuleKind } from '../api/types';
@@ -74,6 +75,7 @@ function Nav({ onReplayIntro }: { onReplayIntro: () => void }) {
         </nav>
         <div className="flex-1" />
         <div className="hidden md:block"><StatusPill online={online} /></div>
+        <button className="btn btn-sm btn-accent hidden sm:inline-flex" onClick={openSimulation} data-testid="nav-ai-sim">AI Simulation ↗</button>
         <button className="btn btn-sm hidden sm:inline-flex" onClick={onReplayIntro} title="Replay the opening sequence">↺ Intro</button>
         <ThemeToggle small />
         <button className="btn btn-sm lg:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">☰</button>
@@ -104,9 +106,11 @@ function Hero() {
             An interactive finite element analysis platform that transforms structural mechanics into visual, step-by-step engineering insights.
           </p>
           <div className="hero-in mt-9 flex flex-wrap gap-3" style={{ animationDelay: '0.45s' }}>
-            <button className="btn btn-accent h-11 px-6 text-[14px]" onClick={() => scrollTo('structures')} data-testid="hero-start">Start a simulation →</button>
+            <button className="btn btn-accent h-11 px-6 text-[14px] font-semibold tracking-[0.12em]" onClick={openSimulation} data-testid="start-simulation" title="Describe a problem in plain English; opens in a new tab">START SIMULATION ↗</button>
+            <button className="btn h-11 px-6 text-[14px]" onClick={() => scrollTo('structures')} data-testid="hero-start">Choose a module →</button>
             <button className="btn h-11 px-6 text-[14px]" onClick={() => scrollTo('simulation')}>How it solves</button>
           </div>
+          <p className="hero-in mt-3 text-[12px] text-ink-400" style={{ animationDelay: '0.5s' }}>START SIMULATION: describe a beam, bar or truss problem in words; it is read, checked with you, then solved by the FEM solver.</p>
           <div className="hero-in mt-12 flex items-center gap-4" style={{ animationDelay: '0.6s' }}>
             <UniversityLogo className="h-10" />
             <span className="text-[11px] leading-4 tracking-[0.2em] text-ink-400 uppercase">A project by<br />students of</span>
@@ -227,7 +231,10 @@ function Simulation() {
           ))}
           <li className="reveal flex flex-col justify-between bg-gradient-to-br from-accent/20 to-cyan/10 p-6">
             <div className="text-sm text-ink-200">All seven appear in the workspace’s step-by-step solution, with the solver’s own numbers substituted in.</div>
-            <button className="btn btn-accent mt-6 self-start" onClick={() => scrollTo('structures')}>Choose a structure →</button>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <button className="btn btn-accent" onClick={openSimulation}>Start simulation ↗</button>
+              <button className="btn" onClick={() => scrollTo('structures')}>Choose a structure →</button>
+            </div>
           </li>
         </ol>
       </div>

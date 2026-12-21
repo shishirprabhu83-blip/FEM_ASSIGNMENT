@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { health } from './api/client';
 import type { ModuleKind } from './api/types';
 import { CreditsFooter, ThemeToggle, UniversityLogo, Wordmark } from './components/Brand';
@@ -12,12 +12,15 @@ import { useTheme } from './lib/theme';
 import { MODULE_ORDER } from './modules';
 import { useStudio } from './store/studio';
 
-/* Hash routes (GitHub Pages serves one file): #/ landing · #/team · #/axial | #/beam | #/truss */
-type Route = { page: 'home' } | { page: 'team' } | { page: 'module'; kind: ModuleKind };
+const SimWorkspace = lazy(() => import('./sim/SimWorkspace'));
+
+/* Hash routes (GitHub Pages serves one file): #/ landing · #/team · #/sim (AI simulation) · #/axial | #/beam | #/truss */
+type Route = { page: 'home' } | { page: 'team' } | { page: 'sim' } | { page: 'module'; kind: ModuleKind };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, '');
   if (h === 'team') return { page: 'team' };
+  if (h === 'sim') return { page: 'sim' };
   if ((MODULE_ORDER as string[]).includes(h)) return { page: 'module', kind: h as ModuleKind };
   return { page: 'home' };
 }
@@ -62,7 +65,8 @@ export default function App() {
 
   // keep the store's active module in step with the route
   useEffect(() => {
-    setActive(route.page === 'module' ? route.kind : null);
+    // the AI workspace chooses its own module
+    if (route.page !== 'sim') setActive(route.page === 'module' ? route.kind : null);
     if (route.page !== 'module') document.body.style.cursor = '';
   }, [route, setActive]);
 
@@ -116,6 +120,10 @@ export default function App() {
     <div className="h-full">
       {route.page === 'module' ? (
         active === route.kind ? <Workspace onHome={() => navigate('/')} /> : null
+      ) : route.page === 'sim' ? (
+        <Suspense fallback={<div className="flex h-full items-center justify-center text-ink-400">Loading the simulation workspace…</div>}>
+          <SimWorkspace />
+        </Suspense>
       ) : route.page === 'team' ? (
         <TeamPage />
       ) : (

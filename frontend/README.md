@@ -63,7 +63,29 @@ npm run e2e:static     # solves all three modules in the page with no backend ru
 7. **▣ Present** (P) starts presentation mode: a guided sequence (structure, supports, mesh, loads, run, deformed shape, stress, calculation steps, equilibrium) with Previous, Next and Play/Pause (←, →, Space; Esc exits).
 8. Dark and light themes: the toggle in the header or Shift + T. The choice is remembered. Press ? in the workspace for all shortcuts.
 
-Routes: `#/` landing, `#/team` team page, `#/axial`, `#/beam`, `#/truss` workspaces.
+Routes: `#/` landing, `#/team` team page, `#/sim` AI simulation, `#/axial`, `#/beam`, `#/truss` workspaces.
+
+## AI simulation (`#/sim`)
+
+**START SIMULATION** on the landing page opens it in a new tab (in the same tab if pop-ups are blocked).
+
+1. Type the problem in plain English, or pick one of the 13 **Example Problems**, and press **Solve Problem** (Ctrl + Enter).
+2. The structure is classified (axial bar, beam or truss) and every value is extracted with its unit, then converted to SI. The original text of each value is kept for display. The words that decided the classification are shown. No confidence percentage is shown, because a rule-based parser has no calibrated probability.
+3. The right-hand panel lists every parameter, and you can edit any of them. Missing values appear under **ADDITIONAL INFORMATION REQUIRED** and are marked as one of:
+   - required;
+   - optional;
+   - calculated from the stated geometry (for example I = bh³/12);
+   - needs approval: a typical value is offered, such as E for a named material, and is used only after you press **Approve**.
+
+   Nothing else is assumed.
+4. Once the required values are in, the model is generated and drawn. **EDIT MODEL** opens the full table editor. **Confirm & run FEM solver** runs the existing solver. The 12 workflow stages are marked from what really happened:
+   - stages 1–6 come from the interpreter and the model generator;
+   - stages 7–12 come from the solver's own output (its steps, reactions and equilibrium check).
+5. The results show the 3D view (deformed or undeformed, animation, contour, scale), diagrams, tables, and the solution in sections A–M, from Given data to Final answers.
+6. The assistant answers follow-up questions from the solver output. What-if questions (load +20 %, a different material, a new span) are solved as separate scenarios and can be compared side by side.
+7. Save, rename and reopen projects (kept in this browser). The calculation history is at the bottom. Export a PDF report (problem, interpretation, inputs, steps, results, credits), the result tables as CSV, or a Markdown summary.
+
+The interpreter is a **local rule-based parser** in `src/ai/parser.ts` and is labelled as such. The published GitHub Pages site always uses it, because a static site cannot keep an API key secret. If the FastAPI backend runs with an Anthropic credential, the workspace uses the AI model through `POST /interpret` instead (see `fem_studio/README.md`). Either way, the reply must pass the same schema validator (`src/ai/problem.ts`) before it is used. It is data only: nothing it returns is executed, and the FEM solver produces every number.
 
 Project credits (title, university, department, team, roll numbers, guide) live in one file, `src/config/projectInfo.ts`. The intro, landing page, Team page, About section, footers and PDF cover all read it.
 
@@ -82,6 +104,10 @@ src/
   lib/          units, colour map (shared with the shader), contour fields, diagrams, PDF, animation state
   viewport/     R3F scene, contour shader, symbols, screen labels, [K] assembly overlay, legend, solve timeline
   config/       projectInfo.ts: project identity and credits
+  ai/           AI simulation engine: quantity (units → SI), problem (schema + validator), parser (local interpreter),
+                missing (review, missing values, approvals), generate (problem → solver model), assistant, examples,
+                projects (localStorage), remote (optional backend interpreter); ai.test.ts covers the acceptance tests
+  sim/          AI simulation workspace: SimWorkspace, Review, Solution (A–M), Stages, Assistant, exporters
   landing/      intro sequence, landing page, 3D hero, module previews, team credits
   components/   workspace, presentation mode, brand/theme/footer, input tables, results panel, bottom tabs, Plotly wrapper, truss force diagram
 e2e/run.mjs     browser test

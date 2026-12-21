@@ -52,6 +52,8 @@ interface Studio {
   setUnits: (u: Partial<Units>) => void;
   setBcMethod: (m: 'elimination' | 'penalty') => void;
   loadExample: (index: number) => void;
+  /** make k active with this model (AI workspace) */
+  loadModel: (k: ModuleKind, model: Model) => void;
   reset: () => void;
   addTrussNode: (x: number, y: number) => string;
   addTrussMember: (a: string, b: string) => void;
@@ -148,6 +150,14 @@ export const useStudio = create<Studio>((set, get) => {
       set({
         modules: { ...get().modules, [k]: { ...fresh(k), model: cloneModel(MODULES[k].examples[i].model) } },
         view: { ...get().view, editMode: false, scale: null, field: 'total' },
+      });
+    },
+    loadModel: (k, model) => {
+      inflight?.abort();
+      set({
+        active: k,
+        modules: { ...get().modules, [k]: { ...fresh(k), model: cloneModel(model) } },
+        view: { ...get().view, editMode: false, scale: null, field: 'total', playing: false },
       });
     },
     reset: () => {

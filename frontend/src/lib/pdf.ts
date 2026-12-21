@@ -43,7 +43,16 @@ async function imageData(src: string): Promise<{ url: string; w: number; h: numb
 
 const ACCENT: [number, number, number] = [79, 140, 255];
 
-export async function exportPdf(kind: ModuleKind, model: Model, res: SolveResponse, canvas: HTMLCanvasElement | null): Promise<void> {
+export interface ReportExtra {
+  /** the problem as the user wrote it */
+  problem?: string;
+  /** interpretation and approved assumptions */
+  assumptions?: string[];
+  /** other lines, e.g. scenarios compared */
+  notes?: string[];
+}
+
+export async function exportPdf(kind: ModuleKind, model: Model, res: SolveResponse, canvas: HTMLCanvasElement | null, extra: ReportExtra = {}): Promise<void> {
   const def = MODULES[kind];
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
@@ -167,6 +176,19 @@ export async function exportPdf(kind: ModuleKind, model: Model, res: SolveRespon
   doc.text(new Date().toLocaleString(), W - M, 15, { align: 'right' });
   y = 32;
   para(`Units: length ${model.units.length}, force ${model.units.force}, E ${model.units.modulus}, area ${model.units.area}, I ${model.units.inertia}, small lengths ${model.units.small}. Results: displacement ${res.units.displacement}, stress ${res.units.stress}. Boundary conditions by ${model.bcMethod}.`);
+
+  if (extra.problem) {
+    heading('Problem statement');
+    para(extra.problem);
+  }
+  if (extra.assumptions?.length) {
+    heading('Interpretation and assumptions');
+    extra.assumptions.forEach((a) => para(`- ${a}`));
+  }
+  if (extra.notes?.length) {
+    heading('Notes');
+    extra.notes.forEach((a) => para(`- ${a}`));
+  }
 
   heading('Input data');
   for (const s of def.scalars) para(`${s.label}: ${model.scalars[s.key] === '1' ? 'yes' : model.scalars[s.key] === '0' ? 'no' : model.scalars[s.key]}${s.dim ? ` ${dimLabel(s.dim, model.units)}` : ''}`);
