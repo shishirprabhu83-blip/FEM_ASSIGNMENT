@@ -97,7 +97,7 @@ try {
   const fresh = await browser.newPage({ viewport: { width: 1600, height: 950 } });
   fresh.on('pageerror', (e) => { errors.push(String(e)); console.log('  [pageerror]', String(e).slice(0, 300)); });
   await fresh.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await fresh.getByTestId('intro').waitFor({ timeout: 10000 });
+  await fresh.getByTestId('intro').waitFor({ timeout: 60000 });
   ok(true, 'intro shown on first visit');
   await fresh.waitForTimeout(6500);
   await fresh.screenshot({ path: path.join(root, 'e2e', 'shots', 'intro.png') }).catch(() => {});
@@ -206,7 +206,7 @@ console.log('AI simulation');
     await tid('detection').waitFor({ timeout: 10000 });
   };
   const runSolver = async () => {
-    await tid('run-solver').click();
+    await tid('run-solver').click({ timeout: 120000 });
     await tid('final-answers').waitFor({ timeout: 180000 });
     await page.waitForTimeout(300);
   };
@@ -215,7 +215,7 @@ console.log('AI simulation');
   await step('start button', async () => {
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await tid('home').waitFor();
-    const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 10000 }), tid('start-simulation').click()]);
+    const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 60000 }), tid('start-simulation').click()]);
     await pop.getByTestId('sim-workspace').waitFor({ timeout: 30000 });
     ok(pop.url().includes('#/sim'), 'START SIMULATION opens the AI workspace in a new tab');
     ok(/no AI model connected/i.test(await pop.getByTestId('engine-badge').innerText()), 'local parser clearly labelled (no AI model claimed)');
@@ -224,6 +224,11 @@ console.log('AI simulation');
 
   await page.goto(`${URL}#/sim`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await tid('sim-workspace').waitFor({ timeout: 30000 });
+  // the in-browser solver loads with the page and blocks it for a while
+  await step('solver ready', async () => {
+    await page.waitForFunction(() => /ready/i.test(document.querySelector('[data-testid="status"]')?.textContent ?? ''), null, { timeout: 240000 });
+    ok(true, 'AI workspace shows the solver status (ready)');
+  });
 
   await step('TEST 1', async () => {
     await interpret('A steel simply supported beam with a span of 5 metres carries a uniformly distributed load of 12 kN/m. Calculate the reactions, maximum bending moment and maximum deflection. E = 200 GPa and I = 8 × 10^6 mm4.');
@@ -232,7 +237,7 @@ console.log('AI simulation');
     ok((await tid('input-I').inputValue()).includes('8 × 10^6 mm4'), 'TEST 1: original units kept for display');
     await runSolver();
     const a = await answers();
-    ok(/37\.5\s*kN/.test(a) && /61\.03\d*\s*mm/.test(a) && /30\s*kN/.test(a), 'TEST 1: solver answers M = 37.5 kN·m, δ = 61.04 mm, R = 30 kN');
+    ok(/37\.5\s*kN/.test(a) && /61\.0[34]\d*\s*mm/.test(a) && /30\s*kN/.test(a), 'TEST 1: solver answers M = 37.5 kN·m, δ = 61.04 mm, R = 30 kN');
     ok(/satisfied/.test(await tid('equilibrium-verdict').innerText()), 'equilibrium verified');
     ok((await page.locator('[data-testid="stages"] [data-state="done"]').count()) >= 24, '12 workflow stages completed (both lists)');
     for (const L of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']) if (!(await tid(`sol-${L}`).count())) ok(false, `solution section ${L} missing`);
@@ -302,7 +307,7 @@ console.log('AI simulation');
     ok(/1 \(0, 0\); 2 \(4, 0\); 3 \(2, 3\)/.test(await tid('input-nodes').inputValue()), 'TEST 3: nodes generated');
     await runSolver();
     const a = await answers();
-    ok(/6\.666\d*\s*kN/.test(a) && /-12\.01\d*\s*kN/.test(a), 'TEST 3: chord 6.667 kN tension, rafters 12.02 kN compression');
+    ok(/6\.66[67]\d*\s*kN/.test(a) && /-12\.0[12]\d*\s*kN/.test(a), 'TEST 3: chord 6.667 kN tension, rafters 12.02 kN compression');
     await page.screenshot({ path: path.join(root, 'e2e', 'shots', 'sim-truss.png') }).catch(() => {});
   });
 

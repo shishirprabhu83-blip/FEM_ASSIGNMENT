@@ -16,6 +16,7 @@ import { deleteProject, listProjects, newId, renameProject, saveProject, type Hi
 import { interpretRemote, remoteStatus } from '../ai/remote';
 import { CreditsFooter, Logo, ThemeToggle } from '../components/Brand';
 import { InputPanel } from '../components/InputPanel';
+import { StatusPill } from '../components/StatusPill';
 import { ContourTab, DiagramsTab, TablesTab } from '../components/tabs';
 import { fmt } from '../lib/format';
 import { exportPdf } from '../lib/pdf';
@@ -98,6 +99,7 @@ export default function SimWorkspace() {
   const loadModel = useStudio((s) => s.loadModel);
   const solveStore = useStudio((s) => s.solve);
   const active = useStudio((s) => s.active);
+  const online = useStudio((s) => s.online);
   const st = useStudio((s) => (s.active ? s.modules[s.active] : null));
 
   useEffect(() => {
@@ -324,6 +326,7 @@ export default function SimWorkspace() {
         <input id="pname" className="input w-[min(260px,32vw)] border-transparent bg-transparent font-medium hover:border-ink-600" value={project.name}
           onChange={(e) => setProject({ ...project, name: e.target.value })} onBlur={() => { if (project.saved) { renameProject(project.id, project.name); setProjects(listProjects()); } }} data-testid="project-name" />
         <div className="flex-1" />
+        <div className="hidden md:block"><StatusPill online={online} /></div>
         <button className="btn btn-sm" onClick={save} title="Save project (Ctrl+S)" data-testid="save-project">Save</button>
         <div className="relative">
           <button className="btn btn-sm" onClick={() => { setProjects(listProjects()); setMenu(menu === 'projects' ? null : 'projects'); }} aria-expanded={menu === 'projects'} data-testid="projects-btn">Projects ▾</button>
@@ -411,7 +414,7 @@ export default function SimWorkspace() {
                 <div className="flex-1" />
                 <button className="btn btn-sm" onClick={() => setEditOpen(!editOpen)} disabled={!gen} aria-pressed={editOpen} data-testid="edit-model">EDIT MODEL</button>
                 <button className="btn btn-accent btn-sm" disabled={!gen || st?.status === 'solving'} onClick={() => problem && void runSolver(problem)} data-testid="run-solver">
-                  {st?.status === 'solving' ? 'Solving…' : solved ? 'Re-run solver' : 'Confirm & run FEM solver'}
+                  {st?.status === 'solving' ? 'Solving…' : online === null ? 'Solver loading…' : solved ? 'Re-run solver' : 'Confirm & run FEM solver'}
                 </button>
                 <a className="btn btn-sm" href={`#/${problem.kind}`} title="Open this model in the full module workspace">Open in full editor</a>
               </div>
