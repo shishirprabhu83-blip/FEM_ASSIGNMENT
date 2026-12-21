@@ -4,16 +4,20 @@
 //   BASE_PATH=/FEM_ASSIGNMENT/ VITE_SOLVER=browser npm run build
 //   BASE_PATH=/FEM_ASSIGNMENT/ npm run e2e:static
 //
+// Or test the published site:  SITE_URL=https://<user>.github.io/<repo>/ npm run e2e:static
+//
 // Needs internet access (Pyodide is downloaded from cdn.jsdelivr.net on first use).
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+mkdirSync(path.join(root, 'e2e', 'shots'), { recursive: true });
 const BASE = process.env.BASE_PATH ?? '/';
 const PORT = 4174;
-const URL = `http://127.0.0.1:${PORT}${BASE}`;
+const URL = process.env.SITE_URL ?? `http://127.0.0.1:${PORT}${BASE}`;
 
 let failures = 0;
 const ok = (cond, msg) => {
@@ -21,9 +25,11 @@ const ok = (cond, msg) => {
   if (!cond) failures++;
 };
 
-const preview = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
-  { cwd: root, stdio: 'ignore', env: { ...process.env, BASE_PATH: BASE } });
-process.on('exit', () => { try { preview.kill(); } catch { /* gone */ } });
+if (!process.env.SITE_URL) {
+  const preview = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
+    { cwd: root, stdio: 'ignore', env: { ...process.env, BASE_PATH: BASE } });
+  process.on('exit', () => { try { preview.kill(); } catch { /* gone */ } });
+}
 for (let t0 = Date.now(); ; ) {
   try { if ((await fetch(URL)).ok) break; } catch { /* not yet */ }
   if (Date.now() - t0 > 20000) { console.error('vite preview did not start (build first)'); process.exit(2); }
